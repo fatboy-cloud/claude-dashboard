@@ -1,12 +1,28 @@
 {
   "port": 8080,
   "host": "0.0.0.0",
-  "symbols": ["^GSPC", "^DJI", "^IXIC", "AAPL", "MSFT", "NVDA"],
-  "names": { "^GSPC": "S&P 500", "^DJI": "Dow", "^IXIC": "Nasdaq" },
+  "symbols": [
+    "^GSPC",
+    "^DJI",
+    "^IXIC",
+    "AAPL",
+    "MSFT",
+    "NVDA"
+  ],
+  "names": {
+    "^GSPC": "S&P 500",
+    "^DJI": "Dow",
+    "^IXIC": "Nasdaq"
+  },
   "weather": {
     "location_name": "NORWOOD",
     "latitude": 35.21,
     "longitude": -80.11,
     "units": "fahrenheit"
+  },
+  "printer": {
+    "name": "Printer",
+    "url": "http://fluidd.local:7125",
+    "api_key": ""
   }
 }
