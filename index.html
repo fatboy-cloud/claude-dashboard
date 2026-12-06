@@ -74,31 +74,17 @@
   .day .dp { color: var(--accent); font-size: 14px; margin-top: 4px; }
 
   /* Printer */
-  #right { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
-  #todos { flex: 1; }
-  .pcard { background: var(--panel); border-radius: 10px; padding: 16px 18px; color: var(--dim); font-size: 18px; }
-  .pstate { font-size: 18px; color: var(--ink); overflow-wrap: anywhere; }
-  .pstate small { color: var(--dim); font-size: 16px; }
-  .prow { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 0 8px; }
-  .ppct { font-size: 48px; font-weight: 800; color: var(--accent); line-height: 1; }
-  .peta { color: var(--dim); font-size: 18px; }
-  .bar { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; }
-  .fill { height: 100%; background: var(--accent); border-radius: 6px; transition: width .6s; }
-  .temps { color: var(--dim); font-size: 16px; margin-top: 10px; }
-  .perr { color: var(--down); }
-
-  /* Printer */
   .right { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
   #todos { flex: 1; }
   #printer[hidden] { display: none; }
   .pr-card { background: var(--panel); border-radius: 10px; padding: 16px 18px; }
   .pr-top { display: flex; align-items: center; gap: 18px; }
-  .pr-pct { font-size: clamp(40px, 5vw, 64px); font-weight: 800; color: var(--sky); line-height: 1; min-width: 2.6em; }
+  .pr-pct { font-size: clamp(40px, 5vw, 64px); font-weight: 800; color: var(--accent); line-height: 1; min-width: 2.6em; }
   .pr-info { min-width: 0; }
   .pr-state { font-size: 20px; font-weight: 600; }
   .pr-file { color: var(--dim); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar { height: 12px; background: var(--line); border-radius: 6px; margin: 14px 0 10px; overflow: hidden; }
-  .fill { height: 100%; width: 0; background: var(--sky); border-radius: 6px; transition: width 1s linear; }
+  .fill { height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width 1s linear; }
   .pr-meta { color: var(--dim); font-size: 16px; }
   .offline .pr-pct { color: var(--dim); }
 
@@ -145,12 +131,6 @@
     <div class="clock" id="clock"></div>
     <h2 id="loc">Weather</h2>
     <div id="wx-body" class="meta">Loading weather…</div>
-  </section>
-
-  <div id="right">
-  <section id="printer">
-    <h2>Printer</h2>
-    <div id="printer-body" class="pcard">Connecting…</div>
   </section>
 
   <div class="right">
@@ -307,37 +287,6 @@ $("#todo-form").addEventListener("submit", async (e) => {
 $("#clear").addEventListener("click", async () => renderTodos(await send("DELETE", "/api/todos/completed")));
 
 /* ---------- printer ---------- */
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const span = (s) => {
-  s = Math.max(0, Math.round(s));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  return h ? h + "h " + m + "m" : m + "m";
-};
-const STATES = { printing: "Printing", paused: "Paused", complete: "Finished", standby: "Idle", error: "Error", cancelled: "Cancelled" };
-
-async function loadPrinter() {
-  const box = $("#printer-body");
-  try {
-    const p = await api("/api/printer");
-    if (p.error) throw new Error(p.error);
-    const pct = Math.round(p.progress * 100);
-    const active = p.state === "printing" || p.state === "paused" || p.state === "complete";
-    const t = (o) => Math.round(o.temperature || 0) + "° / " + Math.round(o.target || 0) + "°";
-    let html = `<div class="pstate">${STATES[p.state] || esc(p.state)}${p.filename ? " <small>" + esc(p.filename) + "</small>" : ""}</div>`;
-    if (active) {
-      const eta = p.state === "printing" ? (p.remaining !== null ? span(p.remaining) + " left" : "Estimating…")
-                : p.state === "complete" ? "Took " + span(p.elapsed) : "";
-      html += `<div class="prow"><span class="ppct">${pct}%</span><span class="peta">${eta}</span></div>
-               <div class="bar"><div class="fill" style="width:${pct}%"></div></div>`;
-    }
-    html += `<div class="temps">Nozzle ${t(p.nozzle)} · Bed ${t(p.bed)}</div>`;
-    box.innerHTML = html;
-  } catch (e) {
-    box.innerHTML = '<span class="perr">Printer unreachable.</span> Check the printer URL in config.json.';
-  }
-}
-
-/* ---------- printer ---------- */
 function hm(sec) {
   if (sec == null || !isFinite(sec)) return "--";
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
@@ -378,7 +327,6 @@ async function loadPrinter() {
 
 /* ---------- refresh schedule ---------- */
 loadStocks(); loadWeather(); loadTodos(); loadPrinter();
-setInterval(loadPrinter, 5 * 1000); loadPrinter();
 setInterval(loadPrinter, 5 * 1000);
 setInterval(loadStocks, 60 * 1000);
 setInterval(loadWeather, 10 * 60 * 1000);
