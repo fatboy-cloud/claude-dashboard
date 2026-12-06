@@ -46,18 +46,64 @@ def cached(key, ttl, fn):
 
 
 # ---------- stocks ----------
+YF = "https://query1.finance.yahoo.com/v8/finance/chart/"
+DEFAULT_NAMES = {"^GSPC": "S&P 500", "^DJI": "Dow", "^IXIC": "Nasdaq", "BTC-USD": "Bitcoin"}
+# chart timeline buttons: key -> (Yahoo range, Yahoo interval)
+RANGES = {"1d": ("1d", "5m"), "5d": ("5d", "30m"), "1mo": ("1mo", "1h"),
+          "6mo": ("6mo", "1d"), "1y": ("1y", "1d"), "5y": ("5y", "1wk")}
+RANGE_TTL = {"1d": 60, "5d": 120, "1mo": 300, "6mo": 1800, "1y": 1800, "5y": 3600}
+
+
+def sym_name(sym):
+    return CONFIG.get("names", {}).get(sym) or DEFAULT_NAMES.get(sym, sym)
+
+
+def layout_rows():
+    # "symbol_rows" is a list of rows; fall back to the old flat "symbols" list as one row
+    return CONFIG.get("symbol_rows") or [CONFIG.get("symbols", [])]
+
+
+def thin_idx(n, limit):
+    """Indexes that keep at most `limit` evenly spaced points, always including first and last."""
+    if n <= limit:
+        return list(range(n))
+    return [int(i * (n - 1) / (limit - 1)) for i in range(limit)]
+
+
+def yf_chart(symbol, rng, interval):
+    url = "%s%s?interval=%s&range=%s" % (YF, urllib.parse.quote(symbol), interval, rng)
+    return fetch_json(url)["chart"]["result"][0]
+
+
+def series(res):
+    """(timestamps, closes) with missing points removed."""
+    ts = res.get("timestamp") or []
+    cl = ((res.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+    pairs = [(t, c) for t, c in zip(ts, cl) if c is not None]
+    return [p[0] for p in pairs], [p[1] for p in pairs]
+
+
 def get_quote(symbol):
-    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-           + urllib.parse.quote(symbol) + "?interval=1d&range=1d")
-    meta = fetch_json(url)["chart"]["result"][0]["meta"]
+    res = yf_chart(symbol, "1d", "5m")
+    meta = res["meta"]
+    _, closes = series(res)
     price = meta["regularMarketPrice"]
     prev = meta.get("previousClose") or meta.get("chartPreviousClose")
     pct = (price - prev) / prev * 100 if prev else 0.0
     return {
         "symbol": symbol,
-        "name": CONFIG.get("names", {}).get(symbol, symbol),
+        "name": sym_name(symbol),
         "price": price,
         "change_pct": pct,
+        "spark": [closes[i] for i in thin_idx(len(closes), 60)],
+        "prev_close": prev,
+        "day_high": meta.get("regularMarketDayHigh"),
+        "day_low": meta.get("regularMarketDayLow"),
+        "wk52_high": meta.get("fiftyTwoWeekHigh"),
+        "wk52_low": meta.get("fiftyTwoWeekLow"),
+        "volume": meta.get("regularMarketVolume"),
+        "currency": meta.get("currency"),
+        "exchange": meta.get("fullExchangeName") or meta.get("exchangeName"),
     }
 
 
@@ -65,18 +111,36 @@ def safe_quote(sym):
     try:
         return get_quote(sym)
     except Exception:
-        return {"symbol": sym, "name": CONFIG.get("names", {}).get(sym, sym),
-                "price": None, "change_pct": None}
+        return {"symbol": sym, "name": sym_name(sym), "price": None, "change_pct": None, "spark": []}
 
 
 def build_stocks():
-    # "symbol_rows" is a list of rows; fall back to the old flat "symbols" list as one row
-    layout = CONFIG.get("symbol_rows") or [CONFIG.get("symbols", [])]
+    layout = layout_rows()
     flat = [sym for row in layout for sym in row]
     with ThreadPoolExecutor(max_workers=6) as pool:
         by_sym = dict(zip(flat, pool.map(safe_quote, flat)))
     rows = [[by_sym[sym] for sym in row] for row in layout]
     return {"rows": rows, "updated": int(time.time())}
+
+
+def safe_chart(args):
+    sym, key = args
+    try:
+        rng, interval = RANGES[key]
+        res = yf_chart(sym, rng, interval)
+        ts, cl = series(res)
+        idx = thin_idx(len(cl), 240)
+        prev = res["meta"].get("chartPreviousClose") if key == "1d" else None
+        return {"t": [ts[i] for i in idx], "c": [cl[i] for i in idx], "prev": prev}
+    except Exception:
+        return None
+
+
+def build_charts(key):
+    flat = [sym for row in layout_rows() for sym in row]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(safe_chart, [(sym, key) for sym in flat]))
+    return {"range": key, "charts": dict(zip(flat, results))}
 
 
 # ---------- weather ----------
@@ -110,25 +174,38 @@ def moon_get(path, timeout=4, raw=False):
         return r.read() if raw else json.load(r)
 
 
+meta_cache = {}   # G-code filename -> (time fetched, Moonraker file metadata)
 thumb_cache = {}  # G-code filename -> Moonraker path of its largest thumbnail
+
+
+def file_meta(filename):
+    """Moonraker's metadata for a G-code file (layer count, layer height, thumbnails...), or None."""
+    if not filename or len(filename) > 300:
+        return None
+    hit = meta_cache.get(filename)
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    try:
+        meta = moon_get("/server/files/metadata?filename=" + urllib.parse.quote(filename))["result"]
+    except Exception:
+        return None
+    if len(meta_cache) > 30:
+        meta_cache.clear()
+    meta_cache[filename] = (time.time(), meta)
+    return meta
 
 
 def thumb_path(filename):
     """Moonraker path of the largest thumbnail embedded in a G-code file, or None."""
-    if not filename or len(filename) > 300:
-        return None
     if filename in thumb_cache:
         return thumb_cache[filename]
-    try:
-        meta = moon_get("/server/files/metadata?filename=" + urllib.parse.quote(filename))["result"]
-        thumbs = meta.get("thumbnails") or []
-        if not thumbs:
-            return None
-        best = max(thumbs, key=lambda t: t.get("width", 0) * t.get("height", 0))
-        folder = filename.rsplit("/", 1)[0] + "/" if "/" in filename else ""
-        path = "/server/files/gcodes/" + urllib.parse.quote(folder + best["relative_path"])
-    except Exception:
+    meta = file_meta(filename)
+    thumbs = (meta or {}).get("thumbnails") or []
+    if not thumbs:
         return None
+    best = max(thumbs, key=lambda t: t.get("width", 0) * t.get("height", 0))
+    folder = filename.rsplit("/", 1)[0] + "/" if "/" in filename else ""
+    path = "/server/files/gcodes/" + urllib.parse.quote(folder + best["relative_path"])
     if len(thumb_cache) > 50:
         thumb_cache.clear()
     thumb_cache[filename] = path
@@ -142,8 +219,7 @@ def build_printer():
         return {"configured": False}
     out = {"configured": True, "online": False, "name": cfg.get("name", "Printer")}
     # Fluidd's web UI normally sits on port 80 of the same machine as Moonraker (:7125)
-    out["fluidd_url"] = cfg.get("fluidd_url") or "%s://%s" % (
-        urllib.parse.urlsplit(url).scheme, urllib.parse.urlsplit(url).hostname)
+    out["fluidd_url"] = fluidd_base(cfg)
     try:
         headers = dict(UA)
         if cfg.get("api_key"):
@@ -173,6 +249,128 @@ def build_printer():
             out["thumb"] = "/api/printer/thumb?f=" + urllib.parse.quote(fn)
     except Exception:
         pass
+    return out
+
+
+def fluidd_base(cfg):
+    u = urllib.parse.urlsplit((cfg.get("url") or "").rstrip("/"))
+    return cfg.get("fluidd_url") or "%s://%s" % (u.scheme, u.hostname)
+
+
+def temp_sensor_names():
+    """Extra temperature objects Klipper reports (chamber, MCU, Pi...), cached for 5 minutes."""
+    hit = cache.get("printer_objects")
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    try:
+        names = moon_get("/printer/objects/list")["result"]["objects"]
+    except Exception:
+        return []
+    out = [n for n in names if n.startswith(("temperature_sensor ", "temperature_fan ", "heater_generic "))]
+    cache["printer_objects"] = (time.time(), out)
+    return out
+
+
+def webcam_info():
+    """Where the browser can load the webcam from. Uses Moonraker's webcam list, else guesses /webcam/."""
+    cfg = CONFIG.get("printer") or {}
+    hit = cache.get("webcam")
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    base = fluidd_base(cfg).rstrip("/") + "/"
+    absolute = lambda u: urllib.parse.urljoin(base, u) if u else ""
+    if cfg.get("webcam_url"):
+        info = {"stream": cfg["webcam_url"], "snapshot": cfg.get("webcam_snapshot_url", ""),
+                "service": "mjpegstreamer", "rotation": 0, "flip_h": False, "flip_v": False}
+    else:
+        try:
+            cams = moon_get("/server/webcams/list")["result"]["webcams"]
+        except Exception:
+            cams = None
+        cam = next((c for c in (cams or []) if c.get("enabled", True)), None)
+        if cam:
+            info = {"stream": absolute(cam.get("stream_url")), "snapshot": absolute(cam.get("snapshot_url")),
+                    "service": cam.get("service", ""), "rotation": int(cam.get("rotation") or 0),
+                    "flip_h": bool(cam.get("flip_horizontal")), "flip_v": bool(cam.get("flip_vertical"))}
+        else:
+            info = {"stream": absolute("/webcam/?action=stream"), "snapshot": absolute("/webcam/?action=snapshot"),
+                    "service": "mjpegstreamer", "rotation": 0, "flip_h": False, "flip_v": False}
+        if cams is None:
+            return info  # Moonraker didn't answer: don't cache the guess
+    cache["webcam"] = (time.time(), info)
+    return info
+
+
+def build_printer_detail():
+    """Everything the Printer page shows. build_printer() stays small for the home-page card."""
+    cfg = CONFIG.get("printer") or {}
+    if not (cfg.get("url") or "").strip():
+        return {"configured": False}
+    out = {"configured": True, "online": False, "name": cfg.get("name", "Printer"),
+           "fluidd_url": fluidd_base(cfg)}
+    try:
+        sensors = temp_sensor_names()
+        objs = ["print_stats", "display_status", "virtual_sdcard", "extruder", "heater_bed",
+                "toolhead", "gcode_move", "fan", "idle_timeout"] + sensors
+        st = moon_get("/printer/objects/query?" + "&".join(urllib.parse.quote(o) for o in objs))["result"]["status"]
+    except Exception:
+        return out
+    ps = st.get("print_stats") or {}
+    state = ps.get("state", "unknown")
+    fn = ps.get("filename", "")
+    active = state in ("printing", "paused")
+    progress = (st.get("display_status") or {}).get("progress") or (st.get("virtual_sdcard") or {}).get("progress") or 0
+    elapsed = ps.get("print_duration") or 0
+    remaining = (elapsed / progress - elapsed) if progress > 0.01 else None
+    meta = file_meta(fn) if fn else None
+    meta = meta or {}
+
+    # layer: prefer what the slicer reports to Klipper, else work it out from Z height
+    info = ps.get("info") or {}
+    z = ((st.get("gcode_move") or {}).get("gcode_position") or [0, 0, 0, 0])[2]
+    lh = meta.get("layer_height")
+    fl = meta.get("first_layer_height") or lh
+    total = info.get("total_layer") or meta.get("layer_count")
+    if not total and lh and meta.get("object_height"):
+        total = int(round((meta["object_height"] - fl) / lh)) + 1
+    cur, estimated = info.get("current_layer"), False
+    if cur is None and active and lh and z and z > 0:
+        cur, estimated = max(1, int(round((z - fl) / lh)) + 1), True
+        if total:
+            cur = min(cur, total)
+    if state == "complete" and total:
+        cur, estimated = total, False
+
+    extra = []
+    for name in sensors:
+        s = st.get(name) or {}
+        if s.get("temperature") is not None:
+            extra.append({"name": name.split(" ", 1)[1].replace("_", " ").title(),
+                          "temp": s["temperature"], "target": s.get("target")})
+    gm, th = st.get("gcode_move") or {}, st.get("toolhead") or {}
+    ex, bed = st.get("extruder") or {}, st.get("heater_bed") or {}
+    out.update({
+        "online": True, "state": state, "filename": fn, "message": ps.get("message", ""),
+        "idle_state": (st.get("idle_timeout") or {}).get("state", ""),
+        "progress": progress, "elapsed": elapsed, "remaining": remaining,
+        "eta": int(time.time() + remaining) if remaining is not None and active else None,
+        "filament_used_m": (ps.get("filament_used") or 0) / 1000,
+        "layer": {"current": cur, "total": total, "estimated": estimated},
+        "z": z,
+        "nozzle": {"temp": ex.get("temperature", 0), "target": ex.get("target", 0), "power": ex.get("power", 0)},
+        "bed": {"temp": bed.get("temperature", 0), "target": bed.get("target", 0), "power": bed.get("power", 0)},
+        "sensors": extra,
+        "speed_pct": round((gm.get("speed_factor") or 1) * 100),
+        "flow_pct": round((gm.get("extrude_factor") or 1) * 100),
+        "fan_pct": round(((st.get("fan") or {}).get("speed") or 0) * 100),
+        "position": (th.get("position") or [0, 0, 0, 0])[:3],
+        "homed": th.get("homed_axes", ""),
+        "meta": {k: meta.get(k) for k in ("layer_height", "slicer", "filament_type", "filament_name",
+                                          "estimated_time", "object_height", "filament_total")},
+        "webcam": webcam_info(),
+    })
+    if fn and state in ("printing", "paused", "complete") and thumb_path(fn):
+        out["thumb"] = "/api/printer/thumb?f=" + urllib.parse.quote(fn)
     return out
 
 
@@ -236,8 +434,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(cached("stocks", 60, build_stocks))
         elif path == "/api/weather":
             self.send_json(cached("weather", 600, build_weather))
+        elif path == "/api/charts":
+            key = urllib.parse.parse_qs(parts.query).get("range", ["1d"])[0]
+            if key not in RANGES:
+                return self.send_json({"error": "bad range"}, 400)
+            self.send_json(cached("charts:" + key, RANGE_TTL[key], lambda: build_charts(key)))
         elif path == "/api/printer":
             self.send_json(build_printer())
+        elif path == "/api/printer/detail":
+            self.send_json(build_printer_detail())
         elif path == "/api/printer/thumb":
             self.send_thumb(urllib.parse.parse_qs(parts.query).get("f", [""])[0])
         elif path == "/api/todos":

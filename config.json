@@ -5,7 +5,8 @@
     [
       "^GSPC",
       "^DJI",
-      "^IXIC"
+      "^IXIC",
+      "BTC-USD"
     ],
     [
       "VOO",

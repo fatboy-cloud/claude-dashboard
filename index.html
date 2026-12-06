@@ -23,7 +23,7 @@
     font-family: "Inter", "Segoe UI", system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: 1fr auto;
     overflow: hidden;
   }
 
@@ -34,11 +34,11 @@
   }
   .trow { display: flex; overflow-x: auto; }
   .trow + .trow { border-top: 1px solid var(--line); }
-  .trow.second .quote { padding: 10px 18px; flex-basis: 110px; }
+  .trow.second .quote { padding: 8px 18px; flex-basis: 110px; }
   .trow.second .quote .pct { font-size: clamp(22px, 2.6vw, 38px); }
   .quote {
     flex: 1 0 150px;
-    padding: 18px 22px;
+    padding: 13px 22px;
     border-right: 1px solid var(--line);
   }
   .quote:last-child { border-right: 0; }
@@ -56,7 +56,7 @@
     display: grid;
     grid-template-columns: 1.15fr 1fr;
     gap: 24px;
-    padding: 24px;
+    padding: 18px 24px 14px;
     min-height: 0;
   }
   section { min-height: 0; display: flex; flex-direction: column; }
@@ -141,21 +141,101 @@
            color: var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 16px; }
   .empty { color: var(--dim); font-size: 20px; padding: 14px 4px; }
 
+
+  /* Pages + nav */
+  .page[hidden] { display: none !important; }
+  .page { min-height: 0; overflow: hidden; }
+  #page-home { display: grid; grid-template-rows: auto 1fr; }
+  #page-printer, #page-markets { display: flex; flex-direction: column; }
+  #nav { display: flex; justify-content: center; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--line); background: var(--panel); }
+  #nav button { color: var(--dim); background: none; border: 1px solid transparent; border-radius: 8px; padding: 5px 24px; font-size: 15px; font-weight: 600; }
+  #nav button.active { color: var(--accent); border-color: var(--accent); }
+
+  /* Sparklines in the stock boxes */
+  .prow { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .spark { width: 84px; height: 20px; flex: none; }
+  .spark path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .trow.second .spark { width: 64px; height: 16px; }
+  .up .spark { color: var(--up); } .down .spark { color: var(--down); } .na .spark { color: var(--dim); }
+
+  /* Printer page */
+  .pp { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; padding: 20px 24px; }
+  .pp-left { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .pp-head { display: flex; justify-content: space-between; align-items: center; }
+  .pp-title { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; }
+  .pill { font-size: 15px; font-weight: 600; padding: 4px 14px; border-radius: 20px; background: var(--line); color: var(--ink); }
+  .pill.printing { background: var(--accent); color: #000; }
+  .pill.complete { background: var(--up); color: #000; }
+  .pill.error, .pill.offline { background: var(--down); color: #000; }
+  .cam { position: relative; flex: 1; min-height: 160px; background: #0a0a0a; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .cam img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .cam img:not([src]) { display: none; }
+  .cam-msg { position: absolute; color: var(--dim); font-size: 18px; }
+  .pp-file { color: var(--dim); font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar.big { height: 16px; margin: 0; }
+  .pp-right { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; }
+  .job { display: flex; align-items: center; gap: 18px; background: var(--panel); border-radius: 12px; padding: 16px; }
+  .job .pr-thumb { width: 112px; height: 112px; }
+  .pp-pct { font-size: clamp(48px, 7vh, 80px); font-weight: 800; line-height: 1; color: var(--accent); }
+  .pp-sub { color: var(--dim); font-size: 17px; margin-top: 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--panel); border-radius: 10px; padding: 12px 14px; }
+  .tile.wide { grid-column: 1 / -1; }
+  .tile .tl { color: var(--dim); font-size: 14px; }
+  .tile .tv { font-size: 26px; font-weight: 700; margin-top: 2px; }
+  .tile.wide .tv { font-size: 40px; color: var(--accent); }
+  .tile .ts { color: var(--dim); font-size: 13px; margin-top: 2px; }
+
+  /* Markets page */
+  .mk { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 24px 20px; }
+  .mk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .mk-head h2 { margin: 0; font-size: 22px; color: var(--ink); }
+  .seg { display: flex; gap: 6px; }
+  .seg button { color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 16px; font-size: 16px; font-weight: 600; }
+  .seg button.active { color: #000; background: var(--accent); border-color: var(--accent); }
+  .mk-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); grid-auto-rows: minmax(270px, 1fr); gap: 14px; }
+  .mk-msg { color: var(--dim); padding: 20px 4px; }
+  .mcard { --c: var(--dim); background: var(--panel); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; min-height: 0; }
+  .mcard.up { --c: var(--up); } .mcard.down { --c: var(--down); }
+  .mc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .mc-name { font-size: 20px; font-weight: 700; }
+  .mc-sym { color: var(--dim); font-size: 13px; margin-left: 6px; font-weight: 400; }
+  .mc-price { font-size: 20px; font-weight: 600; }
+  .mc-pct { color: var(--c); font-size: 30px; font-weight: 800; line-height: 1.15; }
+  .mc-pct small { color: var(--dim); font-size: 14px; font-weight: 500; margin-left: 6px; }
+  .mc-chart { display: flex; gap: 8px; flex: 1; min-height: 60px; margin: 8px 0 4px; }
+  .mc-plot { position: relative; flex: 1; min-width: 0; }
+  .mc-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .mc-axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 12px; color: var(--dim); }
+  .mc-area { fill: var(--c); opacity: .14; stroke: none; }
+  .mc-line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .mc-base { stroke: var(--dim); stroke-width: 1; stroke-dasharray: 4 4; opacity: .6; vector-effect: non-scaling-stroke; }
+  .mc-x { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; margin-bottom: 8px; }
+  .mc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; font-size: 14px; }
+  .mc-stats div { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+  .mc-stats .full { grid-column: 1 / -1; }
+  .mc-stats span:first-child { color: var(--dim); }
+
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   @media (max-height: 640px) {
     body { overflow: auto; display: block; }
+    #nav { position: sticky; bottom: 0; }
+    #page-printer, #page-markets { overflow: visible; }
   }
 
   @media (max-width: 820px) {
     body { overflow: auto; display: block; }
     main { grid-template-columns: 1fr; }
     .days { margin-top: 0; }
+    .pp { grid-template-columns: 1fr; }
+    #nav { position: sticky; bottom: 0; }
   }
 </style>
 </head>
 <body>
 
+<div id="page-home" class="page">
 <div id="ticker"><div id="ticker-msg">Loading market data…</div></div>
 
 <main>
@@ -214,6 +294,47 @@
   </section>
   </div>
 </main>
+</div>
+
+<div id="page-printer" class="page" hidden>
+  <div class="pp">
+    <div class="pp-left">
+      <div class="pp-head">
+        <div class="pp-title"><span id="pp-name">Printer</span><span class="pill" id="pp-state"></span></div>
+        <button type="button" id="pp-fluidd" class="pr-btn" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.5C12 2.5 5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.5 12 2.5z" fill="currentColor"/></svg>
+          Fluidd
+        </button>
+      </div>
+      <div class="cam">
+        <img id="pp-camimg" alt="">
+        <div class="cam-msg" id="pp-cammsg">Webcam unavailable</div>
+      </div>
+      <div class="pp-file" id="pp-file"></div>
+      <div class="bar big"><div class="fill" id="pp-fill"></div></div>
+    </div>
+    <div class="pp-right">
+      <div class="job">
+        <img class="pr-thumb" id="pp-thumb" alt="" hidden>
+        <div><div class="pp-pct" id="pp-pct">--</div><div class="pp-sub" id="pp-sub"></div></div>
+      </div>
+      <div class="tiles" id="pp-tiles"></div>
+    </div>
+  </div>
+</div>
+
+<div id="page-markets" class="page" hidden>
+  <div class="mk">
+    <div class="mk-head"><h2>Markets</h2><div class="seg" id="mk-range"></div></div>
+    <div class="mk-grid" id="mk-grid"><div class="mk-msg">Loading charts…</div></div>
+  </div>
+</div>
+
+<nav id="nav" aria-label="Pages">
+  <button type="button" data-page="home">Home</button>
+  <button type="button" data-page="printer">Printer</button>
+  <button type="button" data-page="markets">Markets</button>
+</nav>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -280,7 +401,10 @@ function quoteEl(q) {
   pct.textContent = has ? (q.change_pct >= 0 ? "+" : "") + nf(q.change_pct) + "%" : "n/a";
   const price = document.createElement("div"); price.className = "price";
   price.textContent = has ? nf(q.price) : "unavailable";
-  el.append(name, pct, price);
+  const row = document.createElement("div"); row.className = "prow";
+  row.append(price);
+  if (q.spark && q.spark.length > 1) row.append(sparkSvg(q.spark));
+  el.append(name, pct, row);
   return el;
 }
 
@@ -437,10 +561,211 @@ async function loadPrinter() {
   }
 }
 
+/* ---------- shared drawing helpers ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const S = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+function linePath(vals, w, h, pad, lo, hi) {
+  const span = hi - lo || 1;
+  return vals.map((v, i) => (i ? "L" : "M") + (i / (vals.length - 1) * w).toFixed(1) + " " + (pad + (1 - (v - lo) / span) * (h - 2 * pad)).toFixed(1)).join(" ");
+}
+function sparkSvg(vals) {
+  const svg = S("svg", { class: "spark", viewBox: "0 0 84 20", preserveAspectRatio: "none", "aria-hidden": "true" });
+  svg.append(S("path", { d: linePath(vals, 84, 20, 2, Math.min(...vals), Math.max(...vals)) }));
+  return svg;
+}
+
+/* ---------- printer page ---------- */
+const clockTime = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const deg = (n) => Math.round(n) + "°";
+function tile(label, value, sub, cls) {
+  const t = E("div", "tile" + (cls ? " " + cls : ""));
+  t.append(E("div", "tl", label), E("div", "tv", value));
+  if (sub) t.append(E("div", "ts", sub));
+  return t;
+}
+
+const cam = { key: "", timer: null, check: null };
+function stopCam() {
+  clearTimeout(cam.timer); clearInterval(cam.check); cam.key = "";
+  const img = $("#pp-camimg"); img.onload = img.onerror = null; img.removeAttribute("src");
+  $("#pp-cammsg").hidden = false;
+}
+function startCam(w) {
+  const img = $("#pp-camimg"), msg = $("#pp-cammsg");
+  if (!w || (!w.stream && !w.snapshot)) { stopCam(); return; }
+  const key = JSON.stringify(w);
+  if (cam.key === key) return;
+  stopCam(); cam.key = key;
+  img.style.transform = "rotate(" + (w.rotation || 0) + "deg) scale(" + (w.flip_h ? -1 : 1) + "," + (w.flip_v ? -1 : 1) + ")";
+  let snap = !(!w.service || /mjpeg|ipstream/i.test(w.service)) && !!w.snapshot;  // WebRTC etc: poll snapshots instead
+  const poll = () => { if (current === "printer") img.src = w.snapshot + (w.snapshot.includes("?") ? "&" : "?") + "_=" + Date.now(); };
+  img.onload = () => { msg.hidden = true; if (snap && current === "printer") cam.timer = setTimeout(poll, 1000); };
+  img.onerror = () => {
+    msg.hidden = false;
+    if (!snap && w.snapshot) { snap = true; poll(); }
+    else if (snap) cam.timer = setTimeout(poll, 5000);
+    else cam.timer = setTimeout(() => { cam.key = ""; }, 10000);   // retry on a later refresh
+  };
+  cam.check = setInterval(() => { if (img.naturalWidth > 0) msg.hidden = true; }, 1500);  // some browsers skip load for streams
+  if (snap) poll(); else img.src = w.stream;
+}
+
+function renderDetail(p) {
+  const pill = $("#pp-state"), fb = $("#pp-fluidd");
+  if (!p.configured) { $("#pp-name").textContent = "Printer"; pill.textContent = "Not configured"; pill.className = "pill"; stopCam(); return; }
+  $("#pp-name").textContent = p.name || "Printer";
+  if (p.fluidd_url) { fb.dataset.url = p.fluidd_url; fb.hidden = false; }
+  const tiles = $("#pp-tiles");
+  if (!p.online) {
+    pill.textContent = "Offline"; pill.className = "pill offline";
+    $("#pp-pct").textContent = "--"; $("#pp-sub").textContent = "Can't reach the printer";
+    $("#pp-file").textContent = ""; $("#pp-fill").style.width = "0"; $("#pp-thumb").hidden = true;
+    tiles.replaceChildren(); stopCam(); return;
+  }
+  const active = p.state === "printing" || p.state === "paused";
+  pill.textContent = p.state.charAt(0).toUpperCase() + p.state.slice(1);
+  pill.className = "pill " + p.state;
+  const pct = Math.round((p.progress || 0) * 100);
+  const showJob = active || p.state === "complete";
+  $("#pp-pct").textContent = showJob ? pct + "%" : "--";
+  $("#pp-fill").style.width = showJob ? pct + "%" : "0";
+  $("#pp-file").textContent = showJob ? p.filename : (p.message || "");
+  $("#pp-sub").textContent = active
+    ? hm(p.remaining) + " left" + (p.eta ? " · done " + clockTime(p.eta) : "")
+    : p.state === "complete" ? "Print finished" : p.state === "error" ? (p.message || "Printer error") : "Ready for the next print";
+  const th = $("#pp-thumb");
+  if (showJob && p.thumb) { if (th.dataset.src !== p.thumb) { th.dataset.src = p.thumb; th.src = p.thumb; } th.hidden = false; }
+  else { th.hidden = true; th.dataset.src = ""; }
+
+  const L = p.layer || {}, m = p.meta || {};
+  const layerText = L.current != null ? (L.estimated ? "~" : "") + L.current + (L.total ? " / " + L.total : "") : (L.total ? "– / " + L.total : "—");
+  const t = [];
+  t.push(tile("Layer", layerText, "Z " + (p.z || 0).toFixed(2) + " mm" + (m.layer_height ? " · " + m.layer_height + " mm layers" : ""), "wide"));
+  t.push(tile("Time left", active ? hm(p.remaining) : "—", p.eta ? "Done " + clockTime(p.eta) : ""));
+  t.push(tile("Elapsed", hm(p.elapsed), m.estimated_time ? "Slicer est. " + hm(m.estimated_time) : ""));
+  t.push(tile("Nozzle", deg(p.nozzle.temp), p.nozzle.target ? "Target " + deg(p.nozzle.target) + " · " + Math.round(p.nozzle.power * 100) + "%" : "Heater off"));
+  t.push(tile("Bed", deg(p.bed.temp), p.bed.target ? "Target " + deg(p.bed.target) + " · " + Math.round(p.bed.power * 100) + "%" : "Heater off"));
+  for (const s of p.sensors || []) t.push(tile(s.name, deg(s.temp), s.target ? "Target " + deg(s.target) : ""));
+  t.push(tile("Speed", p.speed_pct + "%", "Flow " + p.flow_pct + "%"));
+  t.push(tile("Part fan", p.fan_pct + "%"));
+  t.push(tile("Filament", p.filament_used_m.toFixed(1) + " m", [m.filament_total ? "of " + (m.filament_total / 1000).toFixed(1) + " m" : "", m.filament_type || ""].filter(Boolean).join(" · ")));
+  t.push(tile("Position (X, Y)", Math.round(p.position[0]) + ", " + Math.round(p.position[1]), p.homed ? "Homed: " + p.homed.toUpperCase() : "Not homed"));
+  tiles.replaceChildren(...t);
+  startCam(p.webcam);
+}
+async function loadDetail() {
+  try { renderDetail(await api("/api/printer/detail")); }
+  catch (e) { renderDetail({ configured: true, online: false }); }
+}
+$("#pp-fluidd").onclick = function () { window.open(this.dataset.url, "_blank", "noopener"); };
+
+/* ---------- markets page ---------- */
+const MK_RANGES = [["1d", "1D"], ["5d", "5D"], ["1mo", "1M"], ["6mo", "6M"], ["1y", "1Y"], ["5y", "5Y"]];
+let mkRange = "1d";
+try { mkRange = localStorage.getItem("mkRange") || "1d"; } catch (e) {}
+if (!MK_RANGES.some((r) => r[0] === mkRange)) mkRange = "1d";
+
+const money = (n) => (n == null ? "—" : nf(n));
+const abbr = (n) => n == null ? "—" : n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n);
+function xLabel(ts, range) {
+  const d = new Date(ts * 1000);
+  if (range === "1d") return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (range === "5d" || range === "1mo") return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  return d.toLocaleDateString([], { month: "short", year: "2-digit" });
+}
+
+function marketCard(q, c, range) {
+  const vals = c ? c.c : [];
+  const last = vals.length ? vals[vals.length - 1] : null;
+  const base = range === "1d" && c && c.prev ? c.prev : (vals.length ? vals[0] : null);
+  const pct = last != null && base ? (last - base) / base * 100 : q.change_pct;
+  const card = E("div", "mcard " + (pct == null ? "na" : pct >= 0 ? "up" : "down"));
+
+  const top = E("div", "mc-top");
+  const nm = E("div", "mc-name", q.name); nm.append(E("span", "mc-sym", q.symbol === q.name ? "" : q.symbol));
+  top.append(nm, E("div", "mc-price", money(q.price != null ? q.price : last)));
+  const pc = E("div", "mc-pct", pct == null ? "n/a" : (pct >= 0 ? "+" : "") + nf(pct) + "%");
+  pc.append(E("small", "", MK_RANGES.find((r) => r[0] === range)[1]));
+
+  const chart = E("div", "mc-chart");
+  const x = E("div", "mc-x");
+  if (vals.length > 1) {
+    const lo = Math.min(...vals, base ?? Infinity), hi = Math.max(...vals, base ?? -Infinity);
+    const line = linePath(vals, 300, 100, 6, lo, hi);
+    const svg = S("svg", { class: "mc-svg", viewBox: "0 0 300 100", preserveAspectRatio: "none", "aria-hidden": "true" });
+    svg.append(S("path", { class: "mc-area", d: line + " L300 100 L0 100 Z" }));
+    if (base != null) { const y = (6 + (1 - (base - lo) / (hi - lo || 1)) * 88).toFixed(1); svg.append(S("line", { class: "mc-base", x1: 0, x2: 300, y1: y, y2: y })); }
+    svg.append(S("path", { class: "mc-line", d: line }));
+    const plot = E("div", "mc-plot"); plot.append(svg);
+    const axis = E("div", "mc-axis"); axis.append(E("span", "", money(hi)), E("span", "", money(lo)));
+    chart.append(plot, axis);
+    x.append(E("span", "", xLabel(c.t[0], range)), E("span", "", xLabel(c.t[c.t.length - 1], range)));
+    requestAnimationFrame(() => { x.style.paddingRight = axis.offsetWidth + 8 + "px"; });
+  } else {
+    chart.append(E("div", "mk-msg", "Chart unavailable"));
+  }
+
+  const st = E("div", "mc-stats");
+  const row = (a, b, full) => { const r = E("div", full ? "full" : ""); r.append(E("span", "", a), E("span", "", b)); st.append(r); };
+  row("Today", q.change_pct == null ? "—" : (q.change_pct >= 0 ? "+" : "") + nf(q.change_pct) + "%");
+  row("Prev close", money(q.prev_close));
+  row("Day range", q.day_low != null ? money(q.day_low) + " – " + money(q.day_high) : "—", true);
+  row("52-wk range", q.wk52_low != null ? money(q.wk52_low) + " – " + money(q.wk52_high) : "—", true);
+  if (q.volume) row("Volume", abbr(q.volume), true);
+  card.append(top, pc, chart, x, st);
+  return card;
+}
+
+async function loadMarkets() {
+  const grid = $("#mk-grid"), r = mkRange;
+  try {
+    const [stocks, ch] = await Promise.all([api("/api/stocks"), api("/api/charts?range=" + r)]);
+    if (r !== mkRange) return;   // a newer timeline was picked while this loaded
+    if (!stocks.rows || !ch.charts) throw new Error("no data");
+    grid.replaceChildren(...stocks.rows.flat().map((q) => marketCard(q, ch.charts[q.symbol], r)));
+  } catch (e) {
+    if (!grid.querySelector(".mcard")) grid.replaceChildren(E("div", "mk-msg", "Market data unavailable. Retrying soon."));
+  }
+}
+const seg = $("#mk-range");
+for (const [key, label] of MK_RANGES) {
+  const b = E("button", key === mkRange ? "active" : "", label); b.type = "button";
+  b.addEventListener("click", () => {
+    mkRange = key;
+    try { localStorage.setItem("mkRange", key); } catch (e) {}
+    seg.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
+    loadMarkets();
+  });
+  seg.append(b);
+}
+
+/* ---------- page switching ---------- */
+const PAGES = ["home", "printer", "markets"];
+let current = "home";
+function show(name) {
+  if (!PAGES.includes(name)) name = "home";
+  current = name;
+  for (const p of PAGES) $("#page-" + p).hidden = p !== name;
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.page === name));
+  if (name === "printer") loadDetail(); else stopCam();
+  if (name === "markets") loadMarkets();
+}
+document.querySelectorAll("#nav button").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.page; }));
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+document.addEventListener("keydown", (e) => {   // left/right arrow keys flip pages
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+  const i = PAGES.indexOf(current) + (e.key === "ArrowRight" ? 1 : -1);
+  location.hash = PAGES[(i + PAGES.length) % PAGES.length];
+});
+setInterval(() => { if (current === "printer") loadDetail(); }, 3000);
+setInterval(() => { if (current === "markets") loadMarkets(); }, 60 * 1000);
+
 /* ---------- refresh schedule ---------- */
 loadStocks(); loadWeather(); loadTodos(); loadPrinter();
 setInterval(loadPrinter, 5 * 1000);
 setInterval(loadStocks, 60 * 1000);
+show(location.hash.slice(1));
 setInterval(loadWeather, 10 * 60 * 1000);
 setInterval(loadTodos, 30 * 1000);
 </script>
