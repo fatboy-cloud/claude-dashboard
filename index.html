@@ -6,14 +6,14 @@
 <title>Dashboard</title>
 <style>
   :root {
-    --bg: #0f1c24;
-    --panel: #162833;
-    --ink: #e9f0f2;
-    --dim: #8fa5b0;
-    --line: #25404f;
+    --bg: #000000;
+    --panel: #141414;
+    --ink: #f2f2f2;
+    --dim: #9a9a9a;
+    --line: #2c2c2c;
     --up: #6fdcae;
     --down: #ff8a7a;
-    --sky: #9bd0f2;
+    --accent: #ff3b3b;
   }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
@@ -61,7 +61,7 @@
 
   /* Weather */
   .now { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
-  .temp { font-size: clamp(72px, 11vw, 150px); font-weight: 800; line-height: 1; color: var(--sky); }
+  .temp { font-size: clamp(72px, 11vw, 150px); font-weight: 800; line-height: 1; color: var(--accent); }
   .cond { font-size: 28px; }
   .meta { color: var(--dim); font-size: 18px; margin-top: 10px; }
   .clock { font-size: 20px; color: var(--dim); margin-bottom: 6px; }
@@ -71,7 +71,36 @@
   .day .dc { font-size: 14px; margin: 8px 0; min-height: 2.4em; }
   .day .dt { font-size: 20px; font-weight: 600; }
   .day .dt span { color: var(--dim); font-weight: 400; }
-  .day .dp { color: var(--sky); font-size: 14px; margin-top: 4px; }
+  .day .dp { color: var(--accent); font-size: 14px; margin-top: 4px; }
+
+  /* Printer */
+  #right { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
+  #todos { flex: 1; }
+  .pcard { background: var(--panel); border-radius: 10px; padding: 16px 18px; color: var(--dim); font-size: 18px; }
+  .pstate { font-size: 18px; color: var(--ink); overflow-wrap: anywhere; }
+  .pstate small { color: var(--dim); font-size: 16px; }
+  .prow { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 0 8px; }
+  .ppct { font-size: 48px; font-weight: 800; color: var(--accent); line-height: 1; }
+  .peta { color: var(--dim); font-size: 18px; }
+  .bar { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; }
+  .fill { height: 100%; background: var(--accent); border-radius: 6px; transition: width .6s; }
+  .temps { color: var(--dim); font-size: 16px; margin-top: 10px; }
+  .perr { color: var(--down); }
+
+  /* Printer */
+  .right { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
+  #todos { flex: 1; }
+  #printer[hidden] { display: none; }
+  .pr-card { background: var(--panel); border-radius: 10px; padding: 16px 18px; }
+  .pr-top { display: flex; align-items: center; gap: 18px; }
+  .pr-pct { font-size: clamp(40px, 5vw, 64px); font-weight: 800; color: var(--sky); line-height: 1; min-width: 2.6em; }
+  .pr-info { min-width: 0; }
+  .pr-state { font-size: 20px; font-weight: 600; }
+  .pr-file { color: var(--dim); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 12px; background: var(--line); border-radius: 6px; margin: 14px 0 10px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--sky); border-radius: 6px; transition: width 1s linear; }
+  .pr-meta { color: var(--dim); font-size: 16px; }
+  .offline .pr-pct { color: var(--dim); }
 
   /* To-do */
   #todo-form { display: flex; gap: 10px; margin-bottom: 14px; }
@@ -81,7 +110,7 @@
   }
   button { font: inherit; cursor: pointer; }
   #todo-add {
-    font-size: 20px; font-weight: 600; color: var(--bg); background: var(--sky);
+    font-size: 20px; font-weight: 600; color: var(--bg); background: var(--accent);
     border: 0; border-radius: 10px; padding: 0 22px;
   }
   #todo-list { list-style: none; padding: 0; overflow-y: auto; flex: 1; }
@@ -90,7 +119,7 @@
     border-bottom: 1px solid var(--line); font-size: 22px;
   }
   #todo-list li.done .txt { color: var(--dim); text-decoration: line-through; }
-  .check { width: 28px; height: 28px; accent-color: var(--sky); flex: none; }
+  .check { width: 28px; height: 28px; accent-color: var(--accent); flex: none; }
   .txt { flex: 1; overflow-wrap: anywhere; cursor: pointer; }
   .del { background: none; border: 0; color: var(--dim); font-size: 26px; padding: 4px 10px; }
   .del:hover { color: var(--down); }
@@ -98,7 +127,7 @@
            color: var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 16px; }
   .empty { color: var(--dim); font-size: 20px; padding: 14px 4px; }
 
-  :focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   @media (max-width: 820px) {
     body { overflow: auto; display: block; }
@@ -118,6 +147,28 @@
     <div id="wx-body" class="meta">Loading weather…</div>
   </section>
 
+  <div id="right">
+  <section id="printer">
+    <h2>Printer</h2>
+    <div id="printer-body" class="pcard">Connecting…</div>
+  </section>
+
+  <div class="right">
+  <section id="printer" hidden>
+    <h2 id="pr-name">Printer</h2>
+    <div class="pr-card">
+      <div class="pr-top">
+        <div class="pr-pct" id="pr-pct">--</div>
+        <div class="pr-info">
+          <div class="pr-state" id="pr-state"></div>
+          <div class="pr-file" id="pr-file"></div>
+        </div>
+      </div>
+      <div class="bar"><div class="fill" id="pr-fill"></div></div>
+      <div class="pr-meta" id="pr-meta"></div>
+    </div>
+  </section>
+
   <section id="todos">
     <h2>To do</h2>
     <form id="todo-form">
@@ -127,6 +178,7 @@
     <ul id="todo-list"></ul>
     <button id="clear" type="button" hidden>Clear completed</button>
   </section>
+  </div>
 </main>
 
 <script>
@@ -254,8 +306,80 @@ $("#todo-form").addEventListener("submit", async (e) => {
 });
 $("#clear").addEventListener("click", async () => renderTodos(await send("DELETE", "/api/todos/completed")));
 
+/* ---------- printer ---------- */
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const span = (s) => {
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? h + "h " + m + "m" : m + "m";
+};
+const STATES = { printing: "Printing", paused: "Paused", complete: "Finished", standby: "Idle", error: "Error", cancelled: "Cancelled" };
+
+async function loadPrinter() {
+  const box = $("#printer-body");
+  try {
+    const p = await api("/api/printer");
+    if (p.error) throw new Error(p.error);
+    const pct = Math.round(p.progress * 100);
+    const active = p.state === "printing" || p.state === "paused" || p.state === "complete";
+    const t = (o) => Math.round(o.temperature || 0) + "° / " + Math.round(o.target || 0) + "°";
+    let html = `<div class="pstate">${STATES[p.state] || esc(p.state)}${p.filename ? " <small>" + esc(p.filename) + "</small>" : ""}</div>`;
+    if (active) {
+      const eta = p.state === "printing" ? (p.remaining !== null ? span(p.remaining) + " left" : "Estimating…")
+                : p.state === "complete" ? "Took " + span(p.elapsed) : "";
+      html += `<div class="prow"><span class="ppct">${pct}%</span><span class="peta">${eta}</span></div>
+               <div class="bar"><div class="fill" style="width:${pct}%"></div></div>`;
+    }
+    html += `<div class="temps">Nozzle ${t(p.nozzle)} · Bed ${t(p.bed)}</div>`;
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = '<span class="perr">Printer unreachable.</span> Check the printer URL in config.json.';
+  }
+}
+
+/* ---------- printer ---------- */
+function hm(sec) {
+  if (sec == null || !isFinite(sec)) return "--";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h ? h + "h " + m + "m" : m + "m";
+}
+async function loadPrinter() {
+  const box = $("#printer");
+  try {
+    const p = await api("/api/printer");
+    if (!p.configured) { box.hidden = true; return; }
+    box.hidden = false;
+    $("#pr-name").textContent = p.name || "Printer";
+    const card = box.querySelector(".pr-card");
+    card.classList.toggle("offline", !p.online);
+    if (!p.online) {
+      $("#pr-pct").textContent = "--";
+      $("#pr-state").textContent = "Offline";
+      $("#pr-file").textContent = "Can't reach the printer";
+      $("#pr-fill").style.width = "0";
+      $("#pr-meta").textContent = "";
+      return;
+    }
+    const printing = p.state === "printing" || p.state === "paused";
+    const pct = Math.round((p.progress || 0) * 100);
+    $("#pr-pct").textContent = printing ? pct + "%" : "--";
+    $("#pr-state").textContent = p.state.charAt(0).toUpperCase() + p.state.slice(1);
+    $("#pr-file").textContent = printing ? (p.filename || "") : "";
+    $("#pr-fill").style.width = printing ? pct + "%" : "0";
+    const temps = "Nozzle " + Math.round(p.nozzle) + "°  Bed " + Math.round(p.bed) + "°";
+    $("#pr-meta").textContent = printing
+      ? hm(p.remaining) + " left · " + hm(p.elapsed) + " elapsed · " + temps
+      : temps;
+  } catch (e) {
+    box.hidden = false;
+    $("#pr-state").textContent = "Offline";
+  }
+}
+
 /* ---------- refresh schedule ---------- */
-loadStocks(); loadWeather(); loadTodos();
+loadStocks(); loadWeather(); loadTodos(); loadPrinter();
+setInterval(loadPrinter, 5 * 1000); loadPrinter();
+setInterval(loadPrinter, 5 * 1000);
 setInterval(loadStocks, 60 * 1000);
 setInterval(loadWeather, 10 * 60 * 1000);
 setInterval(loadTodos, 30 * 1000);
