@@ -91,6 +91,75 @@ def build_weather():
     return data
 
 
+# ---------- printer (Klipper via Moonraker, the API behind Fluidd) ----------
+def build_printer():
+    cfg = CONFIG.get("printer") or {}
+    base = cfg.get("url", "").rstrip("/")
+    if not base:
+        return {"error": "printer url not set in config.json"}
+    headers = dict(UA)
+    if cfg.get("api_key"):
+        headers["X-Api-Key"] = cfg["api_key"]
+    url = base + "/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed"
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=4) as r:
+            st = json.load(r)["result"]["status"]
+    except Exception as exc:
+        return {"error": str(exc)}
+    ps, sd = st.get("print_stats", {}), st.get("virtual_sdcard", {})
+    progress = float(sd.get("progress") or 0)
+    elapsed = float(ps.get("print_duration") or 0)
+    remaining = None
+    if ps.get("state") == "printing" and progress > 0.01:
+        remaining = elapsed / progress - elapsed
+    return {
+        "state": ps.get("state", "unknown"),
+        "filename": ps.get("filename", ""),
+        "progress": progress,
+        "elapsed": elapsed,
+        "remaining": remaining,
+        "nozzle": st.get("extruder", {}),
+        "bed": st.get("heater_bed", {}),
+    }
+
+
+# ---------- printer (Moonraker, the API behind Fluidd) ----------
+def build_printer():
+    cfg = CONFIG.get("printer") or {}
+    url = (cfg.get("url") or "").rstrip("/")
+    if not url:
+        return {"configured": False}
+    out = {"configured": True, "online": False, "name": cfg.get("name", "Printer")}
+    try:
+        headers = dict(UA)
+        if cfg.get("api_key"):
+            headers["X-Api-Key"] = cfg["api_key"]
+        q = url + "/printer/objects/query?print_stats&display_status&virtual_sdcard&extruder&heater_bed"
+        req = urllib.request.Request(q, headers=headers)
+        with urllib.request.urlopen(req, timeout=4) as r:
+            st = json.load(r)["result"]["status"]
+        ps = st.get("print_stats", {})
+        progress = (st.get("display_status") or {}).get("progress") or 0
+        if not progress:
+            progress = (st.get("virtual_sdcard") or {}).get("progress") or 0
+        elapsed = ps.get("print_duration") or 0
+        remaining = (elapsed / progress - elapsed) if progress > 0.01 else None
+        out.update({
+            "online": True,
+            "state": ps.get("state", "unknown"),
+            "filename": ps.get("filename", ""),
+            "progress": progress,
+            "elapsed": elapsed,
+            "remaining": remaining,
+            "nozzle": (st.get("extruder") or {}).get("temperature", 0),
+            "bed": (st.get("heater_bed") or {}).get("temperature", 0),
+        })
+    except Exception:
+        pass
+    return out
+
+
 # ---------- to-dos ----------
 def load_todos():
     try:
@@ -134,6 +203,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(cached("stocks", 60, build_stocks))
         elif self.path == "/api/weather":
             self.send_json(cached("weather", 600, build_weather))
+        elif self.path == "/api/printer":
+            self.send_json(build_printer())
+        elif self.path == "/api/printer":
+            self.send_json(build_printer())
         elif self.path == "/api/todos":
             with todo_lock:
                 self.send_json(load_todos())
