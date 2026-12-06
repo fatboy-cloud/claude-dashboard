@@ -5,6 +5,9 @@ Serves index.html, proxies stock + weather data (cached), and stores the
 to-do list in todos.json so it survives reboots.
 """
 import json
+import re
+import shutil
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -374,6 +377,112 @@ def build_printer_detail():
     return out
 
 
+# ---------- host Raspberry Pi status ----------
+cpu_lock = threading.Lock()
+cpu_state = {"idle": None, "total": None, "t": 0.0, "pct": None}
+
+
+def read_cpu():
+    with open("/proc/stat") as f:
+        vals = [int(v) for v in f.readline().split()[1:9]]
+    return vals[3] + vals[4], sum(vals)  # idle (+ iowait), total
+
+
+def cpu_percent():
+    """CPU use since the previous call (at least 1 s apart; shared by every browser)."""
+    with cpu_lock:
+        now = time.time()
+        if cpu_state["pct"] is not None and now - cpu_state["t"] < 1.0:
+            return cpu_state["pct"]
+        idle, total = read_cpu()
+        if cpu_state["idle"] is None:  # first call: take a short sample
+            time.sleep(0.3)
+            prev, (idle, total) = (idle, total), read_cpu()
+        else:
+            prev = (cpu_state["idle"], cpu_state["total"])
+        dt, di = total - prev[1], idle - prev[0]
+        pct = max(0, min(100, round(100 * (1 - di / dt)))) if dt > 0 else 0
+        cpu_state.update(idle=idle, total=total, t=now, pct=pct)
+        return pct
+
+
+def cpu_temp():
+    try:
+        return int(Path("/sys/class/thermal/thermal_zone0/temp").read_text()) / 1000
+    except Exception:
+        return None
+
+
+def parse_nmcli(text):
+    """Active network from `nmcli -t -f IN-USE,SSID,SIGNAL dev wifi` (':' inside an SSID is escaped as '\\:')."""
+    for line in text.splitlines():
+        parts = re.split(r"(?<!\\):", line)
+        if len(parts) >= 3 and parts[0].strip() == "*":
+            sig = parts[-1].strip()
+            return {"type": "wifi", "ssid": ":".join(parts[1:-1]).replace("\\:", ":"),
+                    "signal": int(sig) if sig.isdigit() else None}
+    return None
+
+
+def wifi_proc():
+    """Fallback for systems without NetworkManager: signal from /proc/net/wireless, SSID from iwgetid."""
+    try:
+        lines = Path("/proc/net/wireless").read_text().splitlines()[2:]
+        for line in lines:
+            fields = line.split()
+            quality = float(fields[2].rstrip("."))
+            if quality > 0:
+                try:
+                    ssid = subprocess.run(["iwgetid", "-r"], capture_output=True, text=True, timeout=2).stdout.strip()
+                except Exception:
+                    ssid = ""
+                return {"type": "wifi", "ssid": ssid, "signal": min(100, round(quality / 70 * 100))}
+    except Exception:
+        pass
+    return None
+
+
+def wired():
+    try:
+        for p in sorted(Path("/sys/class/net").iterdir()):
+            if p.name != "lo" and not p.name.startswith(("wl", "docker", "veth", "br-")) \
+                    and (p / "operstate").read_text().strip() == "up":
+                return {"type": "ethernet"}
+    except Exception:
+        pass
+    return {"type": "none"}
+
+
+def wifi_info():
+    hit = cache.get("wifi")
+    if hit and time.time() - hit[0] < 10:
+        return hit[1]
+    info = None
+    try:
+        out = subprocess.run(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL", "dev", "wifi"],
+                             capture_output=True, text=True, timeout=3).stdout
+        info = parse_nmcli(out)
+    except Exception:
+        pass
+    info = info or wifi_proc() or wired()
+    cache["wifi"] = (time.time(), info)
+    return info
+
+
+def build_system():
+    try:
+        cpu = cpu_percent()
+    except Exception:
+        cpu = None
+    disk = None
+    try:
+        d = shutil.disk_usage("/")
+        disk = {"used": d.used, "total": d.total, "free": d.free, "pct": round(d.used / d.total * 100)}
+    except Exception:
+        pass
+    return {"cpu": cpu, "temp_c": cpu_temp(), "disk": disk, "wifi": wifi_info()}
+
+
 # ---------- to-dos ----------
 def load_todos():
     try:
@@ -439,6 +548,8 @@ class Handler(BaseHTTPRequestHandler):
             if key not in RANGES:
                 return self.send_json({"error": "bad range"}, 400)
             self.send_json(cached("charts:" + key, RANGE_TTL[key], lambda: build_charts(key)))
+        elif path == "/api/system":
+            self.send_json(build_system())
         elif path == "/api/printer":
             self.send_json(build_printer())
         elif path == "/api/printer/detail":

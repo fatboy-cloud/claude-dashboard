@@ -147,7 +147,10 @@
   .page { min-height: 0; overflow: hidden; }
   #page-home { display: grid; grid-template-rows: auto 1fr; }
   #page-printer, #page-markets { display: flex; flex-direction: column; }
-  #nav { display: flex; justify-content: center; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--line); background: var(--panel); }
+  #nav { position: relative; display: flex; justify-content: center; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--line); background: var(--panel); }
+  #sys { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; gap: 16px; font-size: 13px; white-space: nowrap; overflow: hidden; max-width: calc(50vw - 180px); }
+  #sys b { color: var(--dim); font-weight: 500; }
+  #sys .warn { color: var(--down); }
   #nav button { color: var(--dim); background: none; border: 1px solid transparent; border-radius: 8px; padding: 5px 24px; font-size: 15px; font-weight: 600; }
   #nav button.active { color: var(--accent); border-color: var(--accent); }
 
@@ -229,7 +232,8 @@
     main { grid-template-columns: 1fr; }
     .days { margin-top: 0; }
     .pp { grid-template-columns: 1fr; }
-    #nav { position: sticky; bottom: 0; }
+    #nav { position: sticky; bottom: 0; flex-wrap: wrap; }
+    #sys { position: static; transform: none; order: 2; width: 100%; max-width: none; justify-content: center; }
   }
 </style>
 </head>
@@ -331,6 +335,7 @@
 </div>
 
 <nav id="nav" aria-label="Pages">
+  <div id="sys" aria-label="Raspberry Pi status"></div>
   <button type="button" data-page="home">Home</button>
   <button type="button" data-page="printer">Printer</button>
   <button type="button" data-page="markets">Markets</button>
@@ -761,10 +766,29 @@ document.addEventListener("keydown", (e) => {   // left/right arrow keys flip pa
 setInterval(() => { if (current === "printer") loadDetail(); }, 3000);
 setInterval(() => { if (current === "markets") loadMarkets(); }, 60 * 1000);
 
+/* ---------- host Raspberry Pi status (bottom-left of the nav bar) ---------- */
+function sysItem(label, value, warn) {
+  const s = E("span", warn ? "warn" : ""); s.append(E("b", "", label), document.createTextNode(" " + value));
+  return s;
+}
+async function loadSys() {
+  try {
+    const s = await api("/api/system"), w = s.wifi || {}, items = [];
+    items.push(sysItem("CPU", s.cpu == null ? "—" : s.cpu + "%", s.cpu >= 90));
+    items.push(sysItem("Temp", s.temp_c == null ? "—" : Math.round(s.temp_c) + "°C", s.temp_c >= 70));
+    if (s.disk) items.push(sysItem("Disk", Math.round(s.disk.free / 1e9) + " GB free", s.disk.pct >= 90));
+    if (w.type === "wifi") items.push(sysItem("Wi-Fi", (w.ssid || "connected") + (w.signal != null ? " " + w.signal + "%" : ""), w.signal != null && w.signal < 30));
+    else if (w.type === "ethernet") items.push(sysItem("Network", "Ethernet"));
+    else items.push(sysItem("Wi-Fi", "not connected", true));
+    $("#sys").replaceChildren(...items);
+  } catch (e) { $("#sys").replaceChildren(sysItem("Pi", "status unavailable", true)); }
+}
+
 /* ---------- refresh schedule ---------- */
 loadStocks(); loadWeather(); loadTodos(); loadPrinter();
 setInterval(loadPrinter, 5 * 1000);
 setInterval(loadStocks, 60 * 1000);
+loadSys(); setInterval(loadSys, 3000);
 show(location.hash.slice(1));
 setInterval(loadWeather, 10 * 60 * 1000);
 setInterval(loadTodos, 30 * 1000);
