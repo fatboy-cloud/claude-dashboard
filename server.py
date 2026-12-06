@@ -10,6 +10,7 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -60,15 +61,22 @@ def get_quote(symbol):
     }
 
 
+def safe_quote(sym):
+    try:
+        return get_quote(sym)
+    except Exception:
+        return {"symbol": sym, "name": CONFIG.get("names", {}).get(sym, sym),
+                "price": None, "change_pct": None}
+
+
 def build_stocks():
-    quotes = []
-    for sym in CONFIG["symbols"]:
-        try:
-            quotes.append(get_quote(sym))
-        except Exception:
-            quotes.append({"symbol": sym, "name": CONFIG.get("names", {}).get(sym, sym),
-                           "price": None, "change_pct": None})
-    return {"quotes": quotes, "updated": int(time.time())}
+    # "symbol_rows" is a list of rows; fall back to the old flat "symbols" list as one row
+    layout = CONFIG.get("symbol_rows") or [CONFIG.get("symbols", [])]
+    flat = [sym for row in layout for sym in row]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        by_sym = dict(zip(flat, pool.map(safe_quote, flat)))
+    rows = [[by_sym[sym] for sym in row] for row in layout]
+    return {"rows": rows, "updated": int(time.time())}
 
 
 # ---------- weather ----------

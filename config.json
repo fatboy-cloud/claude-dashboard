@@ -1,13 +1,20 @@
 {
   "port": 8080,
   "host": "0.0.0.0",
-  "symbols": [
-    "^GSPC",
-    "^DJI",
-    "^IXIC",
-    "AAPL",
-    "MSFT",
-    "NVDA"
+  "symbol_rows": [
+    [
+      "^GSPC",
+      "^DJI",
+      "^IXIC"
+    ],
+    [
+      "VOO",
+      "QQQ",
+      "GS",
+      "AMZN",
+      "SMH",
+      "TSM"
+    ]
   ],
   "names": {
     "^GSPC": "S&P 500",
@@ -15,9 +22,9 @@
     "^IXIC": "Nasdaq"
   },
   "weather": {
-    "location_name": "NORWOOD",
-    "latitude": 35.21,
-    "longitude": -80.11,
+    "location_name": "New York",
+    "latitude": 40.71,
+    "longitude": -74.01,
     "units": "fahrenheit"
   },
   "printer": {
