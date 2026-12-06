@@ -133,6 +133,9 @@ def build_printer():
     if not url:
         return {"configured": False}
     out = {"configured": True, "online": False, "name": cfg.get("name", "Printer")}
+    # Fluidd's web UI normally sits on port 80 of the same machine as Moonraker (:7125)
+    out["fluidd_url"] = cfg.get("fluidd_url") or "%s://%s" % (
+        urllib.parse.urlsplit(url).scheme, urllib.parse.urlsplit(url).hostname)
     try:
         headers = dict(UA)
         if cfg.get("api_key"):

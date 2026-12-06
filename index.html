@@ -77,6 +77,14 @@
   .right { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
   #todos { flex: 1; }
   #printer[hidden] { display: none; }
+  .pr-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .pr-head h2 { margin: 0; }
+  .pr-btn { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600;
+            color: var(--ink); background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 7px 14px; }
+  .pr-btn svg { color: var(--accent); }
+  .pr-btn:hover { background: var(--accent); color: #000; }
+  .pr-btn:hover svg { color: #000; }
+  .pr-btn[hidden] { display: none; }
   .pr-card { background: var(--panel); border-radius: 10px; padding: 16px 18px; }
   .pr-top { display: flex; align-items: center; gap: 18px; }
   .pr-pct { font-size: clamp(40px, 5vw, 64px); font-weight: 800; color: var(--accent); line-height: 1; min-width: 2.6em; }
@@ -137,7 +145,13 @@
 
   <div class="right">
   <section id="printer" hidden>
-    <h2 id="pr-name">Printer</h2>
+    <div class="pr-head">
+      <h2 id="pr-name">Printer</h2>
+      <button type="button" id="pr-fluidd" class="pr-btn" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.5C12 2.5 5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.5 12 2.5z" fill="currentColor"/></svg>
+        Fluidd
+      </button>
+    </div>
     <div class="pr-card">
       <div class="pr-top">
         <img class="pr-thumb" id="pr-thumb" alt="" hidden>
@@ -295,6 +309,7 @@ function hm(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
   return h ? h + "h " + m + "m" : m + "m";
 }
+$("#pr-fluidd").onclick = function () { window.open(this.dataset.url, "fluidd", "popup,width=1280,height=800"); };
 $("#pr-thumb").onerror = function () { this.hidden = true; this.dataset.src = ""; };
 async function loadPrinter() {
   const box = $("#printer");
@@ -303,6 +318,8 @@ async function loadPrinter() {
     if (!p.configured) { box.hidden = true; return; }
     box.hidden = false;
     $("#pr-name").textContent = p.name || "Printer";
+    const fb = $("#pr-fluidd");
+    if (p.fluidd_url) { fb.dataset.url = p.fluidd_url; fb.hidden = false; } else { fb.hidden = true; }
     const card = box.querySelector(".pr-card");
     card.classList.toggle("offline", !p.online);
     if (!p.online) {
