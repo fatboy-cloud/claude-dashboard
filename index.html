@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #141414;
+    --ink: #f2f2f2;
+    --dim: #9a9a9a;
+    --line: #2c2c2c;
+    --up: #6fdcae;
+    --down: #ff8a7a;
+    --accent: #ff3b3b;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+  }
+
+  /* Market strip */
+  #ticker {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    overflow-x: auto;
+  }
+  .quote {
+    flex: 1 0 150px;
+    padding: 18px 22px;
+    border-right: 1px solid var(--line);
+  }
+  .quote:last-child { border-right: 0; }
+  .quote .name { color: var(--dim); font-size: 15px; }
+  .quote .pct { font-size: clamp(30px, 3.6vw, 52px); font-weight: 700; line-height: 1.1; margin: 2px 0; }
+  .quote .price { color: var(--dim); font-size: 15px; }
+  .up .pct { color: var(--up); }
+  .down .pct { color: var(--down); }
+  .na .pct { color: var(--dim); }
+  #ticker-msg { padding: 28px 22px; color: var(--dim); }
+
+  /* Main area */
+  main {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 24px;
+    padding: 24px;
+    min-height: 0;
+  }
+  section { min-height: 0; display: flex; flex-direction: column; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--dim); margin-bottom: 14px; }
+
+  /* Weather */
+  .now { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  .temp { font-size: clamp(72px, 11vw, 150px); font-weight: 800; line-height: 1; color: var(--accent); }
+  .cond { font-size: 28px; }
+  .meta { color: var(--dim); font-size: 18px; margin-top: 10px; }
+  .clock { font-size: 20px; color: var(--dim); margin-bottom: 6px; }
+  .days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: auto; padding-top: 24px; }
+  .day { background: var(--panel); border-radius: 10px; padding: 14px 10px; text-align: center; }
+  .day .dn { color: var(--dim); font-size: 15px; }
+  .day .dc { font-size: 14px; margin: 8px 0; min-height: 2.4em; }
+  .day .dt { font-size: 20px; font-weight: 600; }
+  .day .dt span { color: var(--dim); font-weight: 400; }
+  .day .dp { color: var(--accent); font-size: 14px; margin-top: 4px; }
+
+  /* Printer */
+  .right { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
+  #todos { flex: 1; }
+  #printer[hidden] { display: none; }
+  .pr-card { background: var(--panel); border-radius: 10px; padding: 16px 18px; }
+  .pr-top { display: flex; align-items: center; gap: 18px; }
+  .pr-pct { font-size: clamp(40px, 5vw, 64px); font-weight: 800; color: var(--accent); line-height: 1; min-width: 2.6em; }
+  .pr-info { min-width: 0; }
+  .pr-thumb { width: 104px; height: 104px; object-fit: contain; border-radius: 8px; background: #000; flex: none; }
+  .pr-thumb[hidden] { display: none; }
+  .pr-state { font-size: 20px; font-weight: 600; }
+  .pr-file { color: var(--dim); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 12px; background: var(--line); border-radius: 6px; margin: 14px 0 10px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width 1s linear; }
+  .pr-meta { color: var(--dim); font-size: 16px; }
+  .offline .pr-pct { color: var(--dim); }
+
+  /* To-do */
+  #todo-form { display: flex; gap: 10px; margin-bottom: 14px; }
+  #todo-input {
+    flex: 1; min-width: 0; font: inherit; font-size: 20px; color: var(--ink);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+  }
+  button { font: inherit; cursor: pointer; }
+  #todo-add {
+    font-size: 20px; font-weight: 600; color: var(--bg); background: var(--accent);
+    border: 0; border-radius: 10px; padding: 0 22px;
+  }
+  #todo-list { list-style: none; padding: 0; overflow-y: auto; flex: 1; }
+  #todo-list li {
+    display: flex; align-items: center; gap: 14px; padding: 14px 4px;
+    border-bottom: 1px solid var(--line); font-size: 22px;
+  }
+  #todo-list li.done .txt { color: var(--dim); text-decoration: line-through; }
+  .check { width: 28px; height: 28px; accent-color: var(--accent); flex: none; }
+  .txt { flex: 1; overflow-wrap: anywhere; cursor: pointer; }
+  .del { background: none; border: 0; color: var(--dim); font-size: 26px; padding: 4px 10px; }
+  .del:hover { color: var(--down); }
+  #clear { align-self: flex-start; margin-top: 12px; background: none; border: 1px solid var(--line);
+           color: var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 16px; }
+  .empty { color: var(--dim); font-size: 20px; padding: 14px 4px; }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (max-width: 820px) {
+    body { overflow: auto; display: block; }
+    main { grid-template-columns: 1fr; }
+    .days { margin-top: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="ticker"><div id="ticker-msg">Loading market data…</div></div>
+
+<main>
+  <section id="weather">
+    <div class="clock" id="clock"></div>
+    <h2 id="loc">Weather</h2>
+    <div id="wx-body" class="meta">Loading weather…</div>
+  </section>
+
+  <div class="right">
+  <section id="printer" hidden>
+    <h2 id="pr-name">Printer</h2>
+    <div class="pr-card">
+      <div class="pr-top">
+        <img class="pr-thumb" id="pr-thumb" alt="" hidden>
+        <div class="pr-pct" id="pr-pct">--</div>
+        <div class="pr-info">
+          <div class="pr-state" id="pr-state"></div>
+          <div class="pr-file" id="pr-file"></div>
+        </div>
+      </div>
+      <div class="bar"><div class="fill" id="pr-fill"></div></div>
+      <div class="pr-meta" id="pr-meta"></div>
+    </div>
+  </section>
+
+  <section id="todos">
+    <h2>To do</h2>
+    <form id="todo-form">
+      <input id="todo-input" type="text" placeholder="Add a task" maxlength="200" autocomplete="off">
+      <button id="todo-add" type="submit">Add</button>
+    </form>
+    <ul id="todo-list"></ul>
+    <button id="clear" type="button" hidden>Clear completed</button>
+  </section>
+  </div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const nf = (n, d = 2) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+const send = (method, path, body) => api(path, {
+  method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined
+});
+
+/* ---------- clock ---------- */
+function tick() {
+  const d = new Date();
+  $("#clock").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
+    + "  " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+tick(); setInterval(tick, 10000);
+
+/* ---------- stocks ---------- */
+async function loadStocks() {
+  const box = $("#ticker");
+  try {
+    const data = await api("/api/stocks");
+    if (!data.quotes) throw new Error(data.error || "no data");
+    box.replaceChildren(...data.quotes.map((q) => {
+      const el = document.createElement("div");
+      const has = q.change_pct !== null;
+      el.className = "quote " + (!has ? "na" : q.change_pct >= 0 ? "up" : "down");
+      const name = document.createElement("div"); name.className = "name"; name.textContent = q.name;
+      const pct = document.createElement("div"); pct.className = "pct";
+      pct.textContent = has ? (q.change_pct >= 0 ? "+" : "") + nf(q.change_pct) + "%" : "n/a";
+      const price = document.createElement("div"); price.className = "price";
+      price.textContent = has ? nf(q.price) : "unavailable";
+      el.append(name, pct, price);
+      return el;
+    }));
+  } catch (e) {
+    box.innerHTML = '<div id="ticker-msg">Market data unavailable. Retrying soon.</div>';
+  }
+}
+
+/* ---------- weather ---------- */
+function describe(code) {
+  if (code === 0) return "Clear";
+  if (code === 1) return "Mostly clear";
+  if (code === 2) return "Partly cloudy";
+  if (code === 3) return "Overcast";
+  if (code === 45 || code === 48) return "Fog";
+  if (code >= 51 && code <= 57) return "Drizzle";
+  if (code >= 61 && code <= 67) return "Rain";
+  if (code >= 71 && code <= 77) return "Snow";
+  if (code >= 80 && code <= 82) return "Showers";
+  if (code === 85 || code === 86) return "Snow showers";
+  if (code >= 95) return "Thunderstorm";
+  return "";
+}
+
+async function loadWeather() {
+  const body = $("#wx-body");
+  try {
+    const w = await api("/api/weather");
+    if (!w.current) throw new Error(w.error || "no data");
+    $("#loc").textContent = w.location_name || "Weather";
+    const c = w.current, d = w.daily;
+    const deg = Math.round;
+    const days = d.time.map((t, i) => {
+      const name = i === 0 ? "Today" : new Date(t + "T12:00").toLocaleDateString(undefined, { weekday: "short" });
+      return `<div class="day"><div class="dn">${name}</div><div class="dc">${describe(d.weather_code[i])}</div>
+        <div class="dt">${deg(d.temperature_2m_max[i])}° <span>${deg(d.temperature_2m_min[i])}°</span></div>
+        <div class="dp">${d.precipitation_probability_max[i] ?? 0}% rain</div></div>`;
+    }).join("");
+    body.className = "";
+    body.innerHTML = `
+      <div class="now"><div class="temp">${deg(c.temperature_2m)}°</div><div class="cond">${describe(c.weather_code)}</div></div>
+      <div class="meta">Feels like ${deg(c.apparent_temperature)}° · Humidity ${c.relative_humidity_2m}% · Wind ${deg(c.wind_speed_10m)} ${w.wind_unit}</div>
+      <div class="days">${days}</div>`;
+    $("#weather").style.display = "flex";
+  } catch (e) {
+    body.className = "meta";
+    body.textContent = "Weather unavailable. Retrying soon.";
+  }
+}
+
+/* ---------- to-dos ---------- */
+function renderTodos(items) {
+  const list = $("#todo-list");
+  list.replaceChildren();
+  if (!items.length) {
+    const li = document.createElement("li"); li.className = "empty"; li.textContent = "Nothing to do. Add a task above.";
+    list.append(li);
+  }
+  for (const t of items) {
+    const li = document.createElement("li");
+    if (t.done) li.className = "done";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.className = "check"; cb.checked = t.done;
+    cb.setAttribute("aria-label", "Mark done: " + t.text);
+    const toggle = async () => renderTodos(await send("PATCH", "/api/todos/" + t.id, { done: !t.done }));
+    cb.addEventListener("change", toggle);
+    const txt = document.createElement("span"); txt.className = "txt"; txt.textContent = t.text;
+    txt.addEventListener("click", toggle);
+    const del = document.createElement("button"); del.className = "del"; del.textContent = "×";
+    del.setAttribute("aria-label", "Delete: " + t.text);
+    del.addEventListener("click", async () => renderTodos(await send("DELETE", "/api/todos/" + t.id)));
+    li.append(cb, txt, del);
+    list.append(li);
+  }
+  $("#clear").hidden = !items.some((t) => t.done);
+}
+
+async function loadTodos() { try { renderTodos(await api("/api/todos")); } catch (e) {} }
+
+$("#todo-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $("#todo-input");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  try { renderTodos(await send("POST", "/api/todos", { text })); } catch (e) { input.value = text; }
+});
+$("#clear").addEventListener("click", async () => renderTodos(await send("DELETE", "/api/todos/completed")));
+
+/* ---------- printer ---------- */
+function hm(sec) {
+  if (sec == null || !isFinite(sec)) return "--";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h ? h + "h " + m + "m" : m + "m";
+}
+$("#pr-thumb").onerror = function () { this.hidden = true; this.dataset.src = ""; };
+async function loadPrinter() {
+  const box = $("#printer");
+  try {
+    const p = await api("/api/printer");
+    if (!p.configured) { box.hidden = true; return; }
+    box.hidden = false;
+    $("#pr-name").textContent = p.name || "Printer";
+    const card = box.querySelector(".pr-card");
+    card.classList.toggle("offline", !p.online);
+    if (!p.online) {
+      $("#pr-thumb").hidden = true;
+      $("#pr-pct").textContent = "--";
+      $("#pr-state").textContent = "Offline";
+      $("#pr-file").textContent = "Can't reach the printer";
+      $("#pr-fill").style.width = "0";
+      $("#pr-meta").textContent = "";
+      return;
+    }
+    const printing = p.state === "printing" || p.state === "paused";
+    const pct = Math.round((p.progress || 0) * 100);
+    const th = $("#pr-thumb");
+    if (printing && p.thumb) {
+      if (th.dataset.src !== p.thumb) { th.dataset.src = p.thumb; th.src = p.thumb; }
+      th.hidden = false;
+    } else { th.hidden = true; th.dataset.src = ""; }
+    $("#pr-pct").textContent = printing ? pct + "%" : "--";
+    $("#pr-state").textContent = p.state.charAt(0).toUpperCase() + p.state.slice(1);
+    $("#pr-file").textContent = printing ? (p.filename || "") : "";
+    $("#pr-fill").style.width = printing ? pct + "%" : "0";
+    const temps = "Nozzle " + Math.round(p.nozzle) + "°  Bed " + Math.round(p.bed) + "°";
+    $("#pr-meta").textContent = printing
+      ? hm(p.remaining) + " left · " + hm(p.elapsed) + " elapsed · " + temps
+      : temps;
+  } catch (e) {
+    box.hidden = false;
+    $("#pr-state").textContent = "Offline";
+  }
+}
+
+/* ---------- refresh schedule ---------- */
+loadStocks(); loadWeather(); loadTodos(); loadPrinter();
+setInterval(loadPrinter, 5 * 1000);
+setInterval(loadStocks, 60 * 1000);
+setInterval(loadWeather, 10 * 60 * 1000);
+setInterval(loadTodos, 30 * 1000);
+</script>
+</body>
+</html>
