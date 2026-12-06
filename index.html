@@ -309,7 +309,7 @@ function hm(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
   return h ? h + "h " + m + "m" : m + "m";
 }
-$("#pr-fluidd").onclick = function () { window.open(this.dataset.url, "fluidd", "popup,width=1280,height=800"); };
+$("#pr-fluidd").onclick = function () { window.open(this.dataset.url, "_blank", "noopener"); };
 $("#pr-thumb").onerror = function () { this.hidden = true; this.dataset.src = ""; };
 async function loadPrinter() {
   const box = $("#printer");
