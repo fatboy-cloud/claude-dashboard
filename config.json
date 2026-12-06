@@ -4,9 +4,9 @@
   "symbols": ["^GSPC", "^DJI", "^IXIC", "AAPL", "MSFT", "NVDA"],
   "names": { "^GSPC": "S&P 500", "^DJI": "Dow", "^IXIC": "Nasdaq" },
   "weather": {
-    "location_name": "New York",
-    "latitude": 40.71,
-    "longitude": -74.01,
+    "location_name": "NORWOOD",
+    "latitude": 35.21,
+    "longitude": -80.11,
     "units": "fahrenheit"
   }
 }
