@@ -153,7 +153,7 @@ def build_weather():
     params = {
         "latitude": w["latitude"],
         "longitude": w["longitude"],
-        "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m",
+        "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day",
         "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
         "temperature_unit": "fahrenheit" if imperial else "celsius",
         "wind_speed_unit": "mph" if imperial else "kmh",
@@ -529,6 +529,18 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_font(self, name):
+        f = BASE / "fonts" / name
+        if "/" in name or "\\" in name or name.startswith(".") or f.suffix not in (".ttf", ".woff2") or not f.is_file():
+            return self.send_json({"error": "not found"}, 404)
+        data = f.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "font/woff2" if f.suffix == ".woff2" else "font/ttf")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "max-age=31536000")
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
         path = parts.path
@@ -539,6 +551,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif path.startswith("/fonts/"):
+            self.send_font(path[len("/fonts/"):])
         elif path == "/api/stocks":
             self.send_json(cached("stocks", 60, build_stocks))
         elif path == "/api/weather":

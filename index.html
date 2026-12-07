@@ -5,22 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard</title>
 <style>
+  @font-face { font-family: "Anton"; src: url("/fonts/Anton-Regular.ttf") format("truetype"); font-display: swap; }
+  @font-face { font-family: "DM Sans"; src: url("/fonts/DMSans.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
   :root {
     --bg: #000000;
-    --panel: #141414;
-    --ink: #f2f2f2;
-    --dim: #9a9a9a;
-    --line: #2c2c2c;
-    --up: #6fdcae;
-    --down: #ff8a7a;
+    --panel: #0f0f10;
+    --panel-2: #17171a;
+    --ink: #f3f1ef;
+    --dim: #8e8e95;
+    --line: #242428;
+    --hair: rgba(255, 255, 255, .06);
+    --up: #5be3a6;
+    --down: #ff7a6b;
     --accent: #ff3b3b;
+    --accent-2: #ff7a3d;
+    --glow: rgba(255, 59, 59, .42);
+    --display: "Anton", "Impact", "Arial Narrow", sans-serif;
+    --ui: "DM Sans", "Inter", system-ui, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
   body {
     background: var(--bg);
     color: var(--ink);
-    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--ui);
     font-variant-numeric: tabular-nums;
     display: grid;
     grid-template-rows: 1fr auto;
@@ -30,12 +38,12 @@
   /* Market strip */
   #ticker {
     border-bottom: 1px solid var(--line);
-    background: var(--panel);
+    background: #070708;
   }
   .trow { display: flex; overflow-x: auto; }
   .trow + .trow { border-top: 1px solid var(--line); }
   .trow.second .quote { padding: 8px 18px; flex-basis: 110px; }
-  .trow.second .quote .pct { font-size: clamp(22px, 2.6vw, 38px); }
+  .trow.second .quote .pct { font-size: clamp(20px, 2.4vw, 34px); }
   .quote {
     flex: 1 0 150px;
     padding: 13px 22px;
@@ -43,9 +51,13 @@
   }
   .quote:last-child { border-right: 0; }
   .quote { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  .quote .name { color: var(--dim); font-size: 15px; }
-  .quote .pct { font-size: clamp(30px, 3.6vw, 52px); font-weight: 700; line-height: 1.1; margin: 2px 0; }
-  .quote .price { color: var(--dim); font-size: 15px; }
+  .quote .name { color: var(--dim); font-size: 14px; font-weight: 500; }
+  .quote .pct { font-family: var(--display); font-weight: 400; letter-spacing: .01em; font-size: clamp(28px, 3.4vw, 48px); line-height: 1.08; margin: 1px 0 2px; }
+  .quote .price { color: var(--dim); font-size: 14px; }
+  .quote { position: relative; }
+  .quote::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 34px; height: 3px; margin-left: -17px; border-radius: 3px 3px 0 0; }
+  .quote.up::after { background: var(--up); box-shadow: 0 0 10px rgba(91, 227, 166, .6); }
+  .quote.down::after { background: var(--down); box-shadow: 0 0 10px rgba(255, 122, 107, .6); }
   .up .pct { color: var(--up); }
   .down .pct { color: var(--down); }
   .na .pct { color: var(--dim); }
@@ -60,36 +72,76 @@
     min-height: 0;
   }
   section { min-height: 0; display: flex; flex-direction: column; }
-  h2 { font-size: 18px; font-weight: 600; color: var(--dim); margin-bottom: 14px; }
+  h2 { font-size: 17px; font-weight: 600; color: var(--dim); margin-bottom: 12px; letter-spacing: .01em; }
 
   /* Weather */
-  .now { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
-  .temp { font-size: clamp(56px, min(10vw, 12vh), 150px); font-weight: 800; line-height: 1; color: var(--accent); }
-  .cond { font-size: 28px; }
-  .meta { color: var(--dim); font-size: 18px; margin-top: 10px; }
+  #wx-body:not(.meta) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .now { display: flex; align-items: center; gap: clamp(12px, 2vw, 24px); }
+  .now-icon svg { width: clamp(78px, 12.5vh, 132px); height: clamp(78px, 12.5vh, 132px); display: block; }
+  .temp { font-family: var(--display); font-weight: 400; font-size: clamp(64px, min(10vw, 13vh), 160px); line-height: .95; color: var(--accent); text-shadow: 0 0 34px var(--glow); }
+  .now-side { min-width: 0; }
+  .cond { font-size: clamp(22px, 3.2vh, 30px); font-weight: 600; }
+  .hilo { color: var(--dim); font-size: 18px; margin-top: 4px; }
+  .hilo b { color: var(--ink); font-weight: 600; }
+  .meta { color: var(--dim); font-size: 17px; margin-top: 8px; }
   .clockrow { display: flex; align-items: center; gap: 26px; margin-bottom: 8px; }
-  .sunclock { position: relative; width: clamp(140px, 22vh, 240px); aspect-ratio: 1; flex: none; }
+  .sunclock { position: relative; width: clamp(130px, 20vh, 240px); aspect-ratio: 1; flex: none; }
   .sunclock svg { width: 100%; height: 100%; display: block; }
-  .ring { fill: none; stroke: var(--line); stroke-width: 7; }
-  .dayarc { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; opacity: .55; }
-  .tick { stroke: var(--dim); stroke-width: 2; }
-  .halo { fill: var(--accent); opacity: .25; }
-  .orb { fill: var(--accent); }
+  .ring { fill: none; stroke: var(--line); stroke-width: 5; }
+  .dayarc { fill: none; stroke: url(#g-dayarc); stroke-width: 5; stroke-linecap: round; }
+  .tick { stroke: #3a3a40; stroke-width: 1.5; }
+  .tick.major { stroke: var(--dim); stroke-width: 2.5; }
+  .halo { fill: var(--accent); opacity: .22; }
+  .orb { fill: url(#g-sun); }
   .night .halo { display: none; }
   .night .orb { fill: #000; stroke: var(--accent); stroke-width: 3; }
   .timebox { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  .time { font-size: clamp(32px, 5.6vh, 56px); font-weight: 800; line-height: 1; color: var(--accent); }
-  .ampm { font-size: clamp(14px, 2.4vh, 22px); font-weight: 600; color: var(--accent); opacity: .8; margin-top: 4px; }
-  .dow { font-size: clamp(26px, 4vh, 40px); font-weight: 700; }
-  .dmd { font-size: 22px; color: var(--dim); }
-  .suntimes { color: var(--dim); font-size: 16px; margin-top: 10px; line-height: 1.5; white-space: pre-line; }
-  .days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: auto; padding-top: 24px; }
-  .day { background: var(--panel); border-radius: 10px; padding: 14px 10px; text-align: center; }
-  .day .dn { color: var(--dim); font-size: 15px; }
-  .day .dc { font-size: 14px; margin: 8px 0; min-height: 2.4em; }
-  .day .dt { font-size: 20px; font-weight: 600; }
-  .day .dt span { color: var(--dim); font-weight: 400; }
-  .day .dp { color: var(--accent); font-size: 14px; margin-top: 4px; }
+  .time { font-family: var(--display); font-weight: 400; font-size: clamp(36px, 6.6vh, 66px); line-height: 1; letter-spacing: .01em; color: var(--accent); text-shadow: 0 0 22px var(--glow); }
+  .ampm { font-size: clamp(13px, 2.1vh, 19px); font-weight: 600; color: var(--accent); opacity: .75; margin-top: 4px; letter-spacing: .08em; }
+  .dow { font-family: var(--display); font-weight: 400; font-size: clamp(34px, 5.4vh, 54px); line-height: 1.02; letter-spacing: .01em; }
+  .dmd { font-size: 21px; color: var(--dim); margin-top: 2px; }
+  .suntimes { display: flex; gap: 18px; color: var(--dim); font-size: 15px; margin-top: 12px; }
+  .suntimes span { display: inline-flex; align-items: center; gap: 6px; }
+  .suntimes svg { width: 18px; height: 18px; }
+  .days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: auto; padding-top: 10px; }
+  .day { --card: var(--panel); background: var(--card); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hair);
+         border-radius: 14px; padding: 9px 10px 9px; text-align: center; }
+  .day.today { --card: #140c0c; border-color: rgba(255, 59, 59, .55); }
+  .day .dn { color: var(--dim); font-size: 14px; font-weight: 600; }
+  .day.today .dn { color: var(--accent); }
+  .day .di { height: 46px; margin: 4px 0 0; }
+  .day .di svg { width: 46px; height: 46px; }
+  .day .dc { font-size: 13px; color: #c9c7c4; margin: 2px 0 4px; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day .dt { font-family: var(--display); font-weight: 400; font-size: 23px; letter-spacing: .02em; }
+  .day .dt span { color: var(--dim); margin-left: 4px; }
+  .rng { position: relative; height: 4px; border-radius: 2px; background: var(--line); margin: 6px 6px 6px; }
+  .rng i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+  .day .dp { color: var(--dim); font-size: 13px; }
+  .day .dp.wet { color: var(--accent); }
+
+  /* Weather icons: shared gradients live in the hidden <svg id="wx-defs"> */
+  .wx { overflow: visible; }
+  .wx .ray { stroke: var(--accent-2); stroke-width: 3.2; stroke-linecap: round; }
+  .wx .core { fill: url(#g-sun); }
+  .wx .cl { fill: url(#g-cloud); }
+  .wx .cl.dark { fill: url(#g-cloud-dark); }
+  .wx .halo-cl { fill: var(--card, var(--bg)); }
+  .wx .moon { fill: url(#g-moon); }
+  .wx .drop { stroke: var(--accent); stroke-width: 3.2; stroke-linecap: round; }
+  .wx .fog { stroke: #b9b9bf; stroke-width: 3.2; stroke-linecap: round; }
+  .wx .flake { fill: #f4f4f6; }
+  .wx .bolt { fill: url(#g-bolt); }
+  .wx.anim .rays { transform-box: fill-box; transform-origin: center; animation: wx-spin 30s linear infinite; }
+  .wx.anim .front { animation: wx-drift 7s ease-in-out infinite; }
+  .wx.anim .drop { animation: wx-fall 1.1s linear infinite; }
+  .wx.anim .flake { animation: wx-snow 2.6s linear infinite; }
+  .wx.anim .bolt { animation: wx-flash 4s ease-in-out infinite; }
+  @keyframes wx-spin { to { transform: rotate(360deg); } }
+  @keyframes wx-drift { 50% { transform: translateX(2px); } }
+  @keyframes wx-fall { 0% { transform: translate(1px, -3px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(-3px, 7px); opacity: 0; } }
+  @keyframes wx-snow { 0% { transform: translate(0, -3px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(2px, 8px); opacity: 0; } }
+  @keyframes wx-flash { 0%, 84%, 100% { opacity: 1; } 88% { opacity: .25; } 92% { opacity: 1; } 95% { opacity: .4; } }
+  @media (prefers-reduced-motion: reduce) { .wx.anim * { animation: none !important; } }
 
   /* Printer */
   .right { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
@@ -97,22 +149,22 @@
   #printer[hidden] { display: none; }
   .pr-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
   .pr-head h2 { margin: 0; }
-  .pr-btn { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600;
-            color: var(--ink); background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 7px 14px; }
+  .pr-btn { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600;
+            color: var(--ink); background: var(--panel); border: 1px solid rgba(255, 59, 59, .7); border-radius: 999px; padding: 6px 16px; }
   .pr-btn svg { color: var(--accent); }
   .pr-btn:hover { background: var(--accent); color: #000; }
   .pr-btn:hover svg { color: #000; }
   .pr-btn[hidden] { display: none; }
-  .pr-card { background: var(--panel); border-radius: 10px; padding: 16px 18px; }
+  .pr-card { background: var(--panel); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hair); border-radius: 16px; padding: 16px 18px; }
   .pr-top { display: flex; align-items: center; gap: 18px; }
-  .pr-pct { font-size: clamp(40px, 5vw, 64px); font-weight: 800; color: var(--accent); line-height: 1; min-width: 2.6em; }
+  .pr-pct { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 5.4vw, 70px); color: var(--accent); line-height: 1; min-width: 2.2em; text-shadow: 0 0 24px var(--glow); }
   .pr-info { min-width: 0; }
-  .pr-thumb { width: 104px; height: 104px; object-fit: contain; border-radius: 8px; background: #000; flex: none; }
+  .pr-thumb { width: 104px; height: 104px; object-fit: contain; border-radius: 10px; background: #000; border: 1px solid var(--line); flex: none; }
   .pr-thumb[hidden] { display: none; }
   .pr-state { font-size: 20px; font-weight: 600; }
   .pr-file { color: var(--dim); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar { height: 12px; background: var(--line); border-radius: 6px; margin: 14px 0 10px; overflow: hidden; }
-  .fill { height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width 1s linear; }
+  .bar { height: 10px; background: var(--line); border-radius: 6px; margin: 14px 0 10px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent-2), var(--accent)); border-radius: 6px; box-shadow: 0 0 12px var(--glow); transition: width 1s linear; }
   .pr-meta { color: var(--dim); font-size: 16px; }
   .offline .pr-pct { color: var(--dim); }
 
@@ -120,17 +172,18 @@
   #todo-form { display: flex; gap: 10px; margin-bottom: 14px; }
   #todo-input {
     flex: 1; min-width: 0; font: inherit; font-size: 20px; color: var(--ink);
-    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 16px;
   }
+  #todo-input:focus { outline: none; border-color: rgba(255, 59, 59, .7); }
   button { font: inherit; cursor: pointer; }
   #todo-add {
-    font-size: 20px; font-weight: 600; color: var(--bg); background: var(--accent);
-    border: 0; border-radius: 10px; padding: 0 22px;
+    font-size: 19px; font-weight: 700; color: #000; background: linear-gradient(180deg, #ff5a4a, var(--accent));
+    border: 0; border-radius: 12px; padding: 0 24px; box-shadow: 0 0 18px rgba(255, 59, 59, .25);
   }
   #todo-list { list-style: none; padding: 0; overflow-y: auto; flex: 1; }
   #todo-list li {
     display: flex; align-items: center; gap: 14px; padding: 14px 4px;
-    border-bottom: 1px solid var(--line); font-size: 22px;
+    border-bottom: 1px solid var(--line); font-size: 21px;
   }
   #todo-list li.done .txt { color: var(--dim); text-decoration: line-through; }
   .check { width: 28px; height: 28px; accent-color: var(--accent); flex: none; }
@@ -147,17 +200,18 @@
   .page { min-height: 0; overflow: hidden; }
   #page-home { display: grid; grid-template-rows: auto 1fr; }
   #page-printer, #page-markets { display: flex; flex-direction: column; }
-  #nav { position: relative; display: flex; justify-content: center; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--line); background: var(--panel); }
+  #nav { position: relative; display: flex; justify-content: center; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--line); background: #070708; }
   #sys { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; gap: 16px; font-size: 13px; white-space: nowrap; overflow: hidden; max-width: calc(50vw - 180px); }
   #sys b { color: var(--dim); font-weight: 500; }
   #sys .warn { color: var(--down); }
-  #nav button { color: var(--dim); background: none; border: 1px solid transparent; border-radius: 8px; padding: 5px 24px; font-size: 15px; font-weight: 600; }
-  #nav button.active { color: var(--accent); border-color: var(--accent); }
+  #nav button { color: var(--dim); background: none; border: 1px solid transparent; border-radius: 999px; padding: 5px 24px; font-size: 15px; font-weight: 600; }
+  #nav button.active { color: var(--accent); border-color: rgba(255, 59, 59, .7); background: rgba(255, 59, 59, .08); }
 
   /* Sparklines in the stock boxes */
   .prow { display: flex; align-items: center; justify-content: center; gap: 10px; }
   .spark { width: 84px; height: 20px; flex: none; }
   .spark path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .spark path.area { fill: currentColor; stroke: none; opacity: .16; }
   .trow.second .spark { width: 64px; height: 16px; }
   .up .spark { color: var(--up); } .down .spark { color: var(--down); } .na .spark { color: var(--dim); }
 
@@ -165,47 +219,47 @@
   .pp { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; padding: 20px 24px; }
   .pp-left { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
   .pp-head { display: flex; justify-content: space-between; align-items: center; }
-  .pp-title { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; }
-  .pill { font-size: 15px; font-weight: 600; padding: 4px 14px; border-radius: 20px; background: var(--line); color: var(--ink); }
+  .pp-title { display: flex; align-items: center; gap: 14px; font-family: var(--display); font-weight: 400; font-size: 32px; letter-spacing: .02em; }
+  .pill { font-family: var(--ui); font-size: 14px; font-weight: 700; padding: 4px 14px; border-radius: 999px; background: var(--line); color: var(--ink); letter-spacing: .01em; }
   .pill.printing { background: var(--accent); color: #000; }
   .pill.complete { background: var(--up); color: #000; }
   .pill.error, .pill.offline { background: var(--down); color: #000; }
-  .cam { position: relative; flex: 1; min-height: 160px; background: #0a0a0a; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .cam { position: relative; flex: 1; min-height: 160px; background: #060607; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
   .cam img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
   .cam img:not([src]) { display: none; }
   .cam-msg { position: absolute; color: var(--dim); font-size: 18px; }
   .pp-file { color: var(--dim); font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bar.big { height: 16px; margin: 0; }
   .pp-right { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; }
-  .job { display: flex; align-items: center; gap: 18px; background: var(--panel); border-radius: 12px; padding: 16px; }
+  .job { display: flex; align-items: center; gap: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hair); border-radius: 16px; padding: 16px; }
   .job .pr-thumb { width: 112px; height: 112px; }
-  .pp-pct { font-size: clamp(48px, 7vh, 80px); font-weight: 800; line-height: 1; color: var(--accent); }
+  .pp-pct { font-family: var(--display); font-weight: 400; font-size: clamp(54px, 8vh, 92px); line-height: 1; color: var(--accent); text-shadow: 0 0 28px var(--glow); }
   .pp-sub { color: var(--dim); font-size: 17px; margin-top: 8px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .tile { background: var(--panel); border-radius: 10px; padding: 12px 14px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hair); border-radius: 12px; padding: 12px 14px; }
   .tile.wide { grid-column: 1 / -1; }
   .tile .tl { color: var(--dim); font-size: 14px; }
-  .tile .tv { font-size: 26px; font-weight: 700; margin-top: 2px; }
-  .tile.wide .tv { font-size: 40px; color: var(--accent); }
+  .tile .tv { font-family: var(--display); font-weight: 400; font-size: 28px; letter-spacing: .02em; margin-top: 2px; }
+  .tile.wide .tv { font-size: 46px; color: var(--accent); text-shadow: 0 0 22px var(--glow); }
   .tile .ts { color: var(--dim); font-size: 13px; margin-top: 2px; }
 
   /* Markets page */
   .mk { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 24px 20px; }
   .mk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  .mk-head h2 { margin: 0; font-size: 22px; color: var(--ink); }
+  .mk-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 32px; letter-spacing: .02em; color: var(--ink); }
   .seg { display: flex; gap: 6px; }
-  .seg button { color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 16px; font-size: 16px; font-weight: 600; }
+  .seg button { color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; font-size: 15px; font-weight: 700; }
   .seg button.active { color: #000; background: var(--accent); border-color: var(--accent); }
   .mk-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); grid-auto-rows: minmax(270px, 1fr); gap: 14px; }
   .mk-msg { color: var(--dim); padding: 20px 4px; }
-  .mcard { --c: var(--dim); background: var(--panel); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; min-height: 0; }
+  .mcard { --c: var(--dim); background: var(--panel); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hair); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; min-height: 0; }
   .mcard.up { --c: var(--up); } .mcard.down { --c: var(--down); }
   .mc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .mc-name { font-size: 20px; font-weight: 700; }
   .mc-sym { color: var(--dim); font-size: 13px; margin-left: 6px; font-weight: 400; }
   .mc-price { font-size: 20px; font-weight: 600; }
-  .mc-pct { color: var(--c); font-size: 30px; font-weight: 800; line-height: 1.15; }
-  .mc-pct small { color: var(--dim); font-size: 14px; font-weight: 500; margin-left: 6px; }
+  .mc-pct { color: var(--c); font-family: var(--display); font-weight: 400; font-size: 34px; letter-spacing: .01em; line-height: 1.1; }
+  .mc-pct small { color: var(--dim); font-family: var(--ui); font-size: 14px; font-weight: 600; margin-left: 6px; letter-spacing: 0; }
   .mc-chart { display: flex; gap: 8px; flex: 1; min-height: 60px; margin: 8px 0 4px; }
   .mc-plot { position: relative; flex: 1; min-width: 0; }
   .mc-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -238,6 +292,17 @@
 </style>
 </head>
 <body>
+<svg id="wx-defs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="g-sun" cx="40%" cy="38%" r="70%"><stop offset="0" stop-color="#ffc46b"/><stop offset=".55" stop-color="#ff6a3d"/><stop offset="1" stop-color="#ff3b3b"/></radialGradient>
+    <linearGradient id="g-cloud" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="52"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a7a7ae"/></linearGradient>
+    <linearGradient id="g-cloud-dark" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="52"><stop offset="0" stop-color="#c9c9cf"/><stop offset="1" stop-color="#5f5f67"/></linearGradient>
+    <linearGradient id="g-moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4e0"/><stop offset="1" stop-color="#c9c0b0"/></linearGradient>
+    <linearGradient id="g-bolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff3b3b"/></linearGradient>
+    <linearGradient id="g-dayarc" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="190" y2="0"><stop offset="0" stop-color="#ff7a3d"/><stop offset=".5" stop-color="#ff3b3b"/><stop offset="1" stop-color="#ff7a3d"/></linearGradient>
+    <filter id="f-glow" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+</svg>
 
 <div id="page-home" class="page">
 <div id="ticker"><div id="ticker-msg">Loading market data…</div></div>
@@ -250,7 +315,7 @@
           <circle class="ring" cx="100" cy="100" r="88"></circle>
           <path id="dayarc" class="dayarc" d=""></path>
           <g id="ticks"></g>
-          <g id="sunmark"><circle class="halo" r="15"></circle><circle class="orb" r="8"></circle></g>
+          <g id="sunmark" filter="url(#f-glow)"><circle class="halo" r="15"></circle><circle class="orb" r="8"></circle></g>
         </svg>
         <div class="timebox"><div class="time" id="time"></div><div class="ampm" id="ampm"></div></div>
       </div>
@@ -363,10 +428,11 @@ let sun = null;  // { rise, set } as local hours, set once the weather loads
 
 (function drawTicks() {
   const g = $("#ticks");
-  for (const h of [0, 6, 12, 18]) {
-    const [x1, y1] = sunPoint(h, 70), [x2, y2] = sunPoint(h, 79);
+  for (let h = 0; h < 24; h++) {
+    const major = h % 6 === 0;
+    const [x1, y1] = sunPoint(h, major ? 70 : 75), [x2, y2] = sunPoint(h, 80);
     const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    l.setAttribute("class", "tick");
+    l.setAttribute("class", major ? "tick major" : "tick");
     l.setAttribute("x1", x1); l.setAttribute("y1", y1); l.setAttribute("x2", x2); l.setAttribute("y2", y2);
     g.append(l);
   }
@@ -445,6 +511,43 @@ function describe(code) {
   return "";
 }
 
+/* ---------- weather icons (64x64, drawn from WMO weather codes) ---------- */
+// The gradients they use (g-sun, g-cloud, ...) are defined once in <svg id="wx-defs">.
+function sunG(cx, cy, r) {
+  let rays = "";
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+    rays += `M${(cx + c * (r + 5)).toFixed(1)} ${(cy + s * (r + 5)).toFixed(1)}L${(cx + c * (r + 11)).toFixed(1)} ${(cy + s * (r + 11)).toFixed(1)}`;
+  }
+  return `<g class="rays"><path class="ray" d="${rays}"/></g><circle class="core" cx="${cx}" cy="${cy}" r="${r}"/>`;
+}
+// cloud body in a 64-unit box: base around y 50; `grow` makes a slightly larger copy used as a cut-out halo
+const cloudG = (cls, tx, ty, s, grow = 0) =>
+  `<g class="${cls}" transform="translate(${tx} ${ty}) scale(${s})"><circle cx="21" cy="40" r="${10 + grow}"/><circle cx="34" cy="31" r="${14 + grow}"/><circle cx="46" cy="40" r="${10 + grow}"/><rect x="21" y="${40 - grow}" width="25" height="${10 + 2 * grow}"/></g>`;
+const moonG = (tx, ty, s) =>
+  `<g transform="translate(${tx} ${ty}) scale(${s})"><path class="moon" d="M38 10a20 20 0 1 0 16 31A16 16 0 0 1 38 10z"/></g>`;
+const drops = (xs, y) => xs.map((x, i) =>
+  `<path class="drop" style="animation-delay:${(-i * .37).toFixed(2)}s" d="M${x} ${y}l-3 7"/>`).join("");
+const flakes = (pts) => pts.map(([x, y], i) =>
+  `<circle class="flake" style="animation-delay:${(-i * .8).toFixed(2)}s" cx="${x}" cy="${y}" r="2.6"/>`).join("");
+
+function weatherIcon(code, night = false, anim = false) {
+  let g;
+  if (code <= 1) g = night ? moonG(4, 6, 1) : sunG(32, 32, 12);
+  else if (code === 2) g = (night ? moonG(-2, -2, .8) : sunG(23, 22, 10))
+    + cloudG("cl halo-cl", 8, 10, .82, 3) + `<g class="front">${cloudG("cl", 8, 10, .82)}</g>`;
+  else if (code === 3) g = cloudG("cl dark", 14, -2, .72) + `<g class="front">${cloudG("cl", -2, 4, .96)}</g>`;
+  else if (code === 45 || code === 48) g = `<g class="front">${cloudG("cl", 0, -6, .96)}</g><path class="fog" d="M12 50H52M18 57H46"/>`;
+  else if ((code >= 71 && code <= 77) || code === 85 || code === 86)
+    g = `<g class="front">${cloudG("cl", 0, -8, .96)}</g>` + flakes([[22, 50], [32, 55], [42, 50]]);
+  else if (code >= 95) g = `<g class="front">${cloudG("cl dark", 0, -9, .96)}</g><path class="bolt" d="M35 36L25 50h7l-4 11 13-16h-7l4-9z"/>` + drops([20, 47], 46);
+  else if (code >= 51 && code <= 57) g = `<g class="front">${cloudG("cl", 0, -9, .96)}</g>` + drops([24, 34, 44], 47);   // drizzle
+  else g = `<g class="front">${cloudG("cl dark", 0, -9, .96)}</g>` + drops([22, 32, 42], 46);                       // rain, showers
+  return `<svg class="wx${anim ? " anim" : ""}" viewBox="0 0 64 64" aria-hidden="true">${g}</svg>`;
+}
+const SUNRISE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v4M9.5 6.5 12 4l2.5 2.5" fill="none" stroke="#ff7a3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SUNSET_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 8V4M9.5 5.5 12 8l2.5-2.5" fill="none" stroke="#ff3b3b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 async function loadWeather() {
   const body = $("#wx-body");
   try {
@@ -456,19 +559,29 @@ async function loadWeather() {
       const rise = new Date(d.sunrise[0]), set = new Date(d.sunset[0]);
       sun = { rise: rise.getHours() + rise.getMinutes() / 60, set: set.getHours() + set.getMinutes() / 60 };
       const hm12 = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-      $("#suntimes").textContent = "Sunrise " + hm12.format(rise) + "\nSunset " + hm12.format(set);
+      $("#suntimes").innerHTML = `<span>${SUNRISE_ICON}${hm12.format(rise)}</span><span>${SUNSET_ICON}${hm12.format(set)}</span>`;
       drawDayArc(); tick();
     }
     const deg = Math.round;
+    const lo = Math.min(...d.temperature_2m_min), hi = Math.max(...d.temperature_2m_max), span = hi - lo || 1;
     const days = d.time.map((t, i) => {
       const name = i === 0 ? "Today" : new Date(t + "T12:00").toLocaleDateString(undefined, { weekday: "short" });
-      return `<div class="day"><div class="dn">${name}</div><div class="dc">${describe(d.weather_code[i])}</div>
-        <div class="dt">${deg(d.temperature_2m_max[i])}° <span>${deg(d.temperature_2m_min[i])}°</span></div>
-        <div class="dp">${d.precipitation_probability_max[i] ?? 0}% rain</div></div>`;
+      const left = (d.temperature_2m_min[i] - lo) / span * 100, right = (hi - d.temperature_2m_max[i]) / span * 100;
+      const rain = d.precipitation_probability_max[i] ?? 0;
+      return `<div class="day${i === 0 ? " today" : ""}"><div class="dn">${name}</div>
+        <div class="di">${weatherIcon(d.weather_code[i], false, i === 0)}</div><div class="dc">${describe(d.weather_code[i])}</div>
+        <div class="dt">${deg(d.temperature_2m_max[i])}°<span>${deg(d.temperature_2m_min[i])}°</span></div>
+        <div class="rng"><i style="left:${left.toFixed(1)}%;right:${right.toFixed(1)}%"></i></div>
+        <div class="dp${rain >= 40 ? " wet" : ""}">${rain}% rain</div></div>`;
     }).join("");
     body.className = "";
     body.innerHTML = `
-      <div class="now"><div class="temp">${deg(c.temperature_2m)}°</div><div class="cond">${describe(c.weather_code)}</div></div>
+      <div class="now">
+        <div class="now-icon">${weatherIcon(c.weather_code, c.is_day === 0, true)}</div>
+        <div class="temp">${deg(c.temperature_2m)}°</div>
+        <div class="now-side"><div class="cond">${describe(c.weather_code)}</div>
+          <div class="hilo">High <b>${deg(d.temperature_2m_max[0])}°</b> · Low <b>${deg(d.temperature_2m_min[0])}°</b></div></div>
+      </div>
       <div class="meta">Feels like ${deg(c.apparent_temperature)}° · Humidity ${c.relative_humidity_2m}% · Wind ${deg(c.wind_speed_10m)} ${w.wind_unit}</div>
       <div class="days">${days}</div>`;
     $("#weather").style.display = "flex";
@@ -576,7 +689,8 @@ function linePath(vals, w, h, pad, lo, hi) {
 }
 function sparkSvg(vals) {
   const svg = S("svg", { class: "spark", viewBox: "0 0 84 20", preserveAspectRatio: "none", "aria-hidden": "true" });
-  svg.append(S("path", { d: linePath(vals, 84, 20, 2, Math.min(...vals), Math.max(...vals)) }));
+  const d = linePath(vals, 84, 20, 2, Math.min(...vals), Math.max(...vals));
+  svg.append(S("path", { class: "area", d: d + " L84 20 L0 20 Z" }), S("path", { d }));
   return svg;
 }
 
