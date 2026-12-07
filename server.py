@@ -304,6 +304,20 @@ def webcam_info():
     return info
 
 
+def public_webcam():
+    """Webcam settings for the browser. The stream and snapshot always go through this Pi,
+    so remote viewers only need to reach the Pi, never the printer or the rest of the network."""
+    info = webcam_info()
+    return {"stream": "/api/printer/cam/stream" if info.get("stream") else "",
+            "snapshot": "/api/printer/cam/snapshot" if info.get("snapshot") else "",
+            "service": info.get("service", ""), "rotation": info.get("rotation", 0),
+            "flip_h": info.get("flip_h", False), "flip_v": info.get("flip_v", False)}
+
+
+CAM_SLOTS = threading.BoundedSemaphore(4)   # at most 4 live webcam streams at once
+SNAPSHOT_MAX = 10 * 1024 * 1024
+
+
 def build_printer_detail():
     """Everything the Printer page shows. build_printer() stays small for the home-page card."""
     cfg = CONFIG.get("printer") or {}
@@ -370,7 +384,7 @@ def build_printer_detail():
         "homed": th.get("homed_axes", ""),
         "meta": {k: meta.get(k) for k in ("layer_height", "slicer", "filament_type", "filament_name",
                                           "estimated_time", "object_height", "filament_total")},
-        "webcam": webcam_info(),
+        "webcam": public_webcam(),
     })
     if fn and state in ("printing", "paused", "complete") and thumb_path(fn):
         out["thumb"] = "/api/printer/thumb?f=" + urllib.parse.quote(fn)
@@ -514,6 +528,59 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(length) or b"{}")
 
+    def send_cam_snapshot(self):
+        url = webcam_info().get("snapshot")
+        if not url:
+            return self.send_json({"error": "no webcam snapshot"}, 404)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=6) as r:
+                ctype = r.headers.get("Content-Type", "image/jpeg")
+                data = r.read(SNAPSHOT_MAX + 1)
+        except Exception:
+            return self.send_json({"error": "webcam unreachable"}, 502)
+        if len(data) > SNAPSHOT_MAX or not ctype.startswith("image/"):
+            return self.send_json({"error": "unexpected webcam response"}, 502)
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_cam_stream(self):
+        url = webcam_info().get("stream")
+        if not url:
+            return self.send_json({"error": "no webcam stream"}, 404)
+        if not CAM_SLOTS.acquire(blocking=False):
+            return self.send_json({"error": "too many webcam viewers"}, 503)
+        upstream = None
+        try:
+            try:
+                upstream = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=10)
+            except Exception:
+                return self.send_json({"error": "webcam unreachable"}, 502)
+            ctype = upstream.headers.get("Content-Type", "")
+            if not ctype.startswith(("multipart/", "image/")):
+                return self.send_json({"error": "webcam stream is not MJPEG"}, 502)
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            # relay frames until the viewer leaves the page or the camera stops
+            while True:
+                chunk = upstream.read1(64 * 1024)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except OSError:
+            pass  # viewer disconnected or camera timed out
+        finally:
+            if upstream is not None:
+                upstream.close()
+            CAM_SLOTS.release()
+
     def send_thumb(self, filename):
         path = thumb_path(filename)
         if not path:
@@ -568,6 +635,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(build_printer())
         elif path == "/api/printer/detail":
             self.send_json(build_printer_detail())
+        elif path == "/api/printer/cam/stream":
+            self.send_cam_stream()
+        elif path == "/api/printer/cam/snapshot":
+            self.send_cam_snapshot()
         elif path == "/api/printer/thumb":
             self.send_thumb(urllib.parse.parse_qs(parts.query).get("f", [""])[0])
         elif path == "/api/todos":
