@@ -1,8 +1,11 @@
-# Starts the dashboard on boot and restarts it if it crashes.
-# Install (run from the pi-dashboard folder; fills in your username and folder):
-#   sed -e "s|YOUR_USER|$USER|g" -e "s|DASHBOARD_DIR|$PWD|g" dashboard.service | sudo tee /etc/systemd/system/dashboard.service
-#   sudo systemctl daemon-reload
-#   sudo systemctl enable --now dashboard
+# Reference only: don't copy this file by hand.
+# To install the dashboard as a service, run this from the dashboard folder:
+#
+#   bash install-service.sh
+#
+# The script fills in your username, folder and Python path, checks them,
+# installs the result as /etc/systemd/system/dashboard.service and starts it.
+# This is what it writes, with those values filled in:
 
 [Unit]
 Description=Pi home dashboard
@@ -10,9 +13,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=YOUR_USER
-WorkingDirectory=DASHBOARD_DIR
-ExecStart=/usr/bin/python3 DASHBOARD_DIR/server.py
+User=<your username>
+WorkingDirectory=<dashboard folder>
+ExecStart=/usr/bin/python3 <dashboard folder>/server.py
 Restart=on-failure
 RestartSec=5
 
