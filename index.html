@@ -173,12 +173,9 @@
   .fd-dial { position: relative; width: 104px; height: 104px; flex: none; }
   .fd-dial svg { width: 100%; height: 100%; display: block; }
   .fd-ring { fill: none; stroke: var(--line); stroke-width: 5; }
-  .fd-tick { stroke: #3a3a40; stroke-width: 2; }
-  .fd-ptr { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
-  .fd-ptr-g { filter: url(#f-glow); transition: transform .6s ease; transform-box: view-box; }
-  .fd-hub { fill: var(--accent); }
-  .offline .fd-ptr { stroke: var(--dim); }
-  .offline .fd-hub { fill: var(--dim); }
+  .fd-pocket { fill: none; stroke-width: 8; stroke: var(--accent); filter: url(#f-glow); transition: stroke .4s ease, opacity .4s ease; }
+  .fd-pocket.empty { stroke: #3a3a40; filter: none; }
+  .offline .fd-pocket { stroke: #3a3a40; filter: none; opacity: .5; }
 
   /* To-do */
   #todo-form { display: flex; gap: 10px; margin-bottom: 14px; }
@@ -371,9 +368,7 @@
         <div class="fd-dial">
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle class="fd-ring" cx="50" cy="50" r="42"></circle>
-            <g id="fd-ticks"></g>
-            <g class="fd-ptr-g" id="fd-ptr"><line class="fd-ptr" x1="50" y1="50" x2="50" y2="14"></line></g>
-            <circle class="fd-hub" cx="50" cy="50" r="4.5"></circle>
+            <g id="fd-pockets"></g>
           </svg>
         </div>
         <div class="pr-pct" id="fd-pct">--</div>
@@ -715,20 +710,37 @@ async function loadPrinter() {
 }
 
 /* ---------- fish feeder ---------- */
-(function drawFeederTicks() {   // 12 reference ticks around the carousel dial
-  const g = $("#fd-ticks");
-  if (!g) return;
-  for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6;
-    const x1 = 50 + 38 * Math.sin(a), y1 = 50 - 38 * Math.cos(a);
-    const x2 = 50 + 44 * Math.sin(a), y2 = 50 - 44 * Math.cos(a);
-    const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    l.setAttribute("class", "fd-tick");
-    l.setAttribute("x1", x1.toFixed(1)); l.setAttribute("y1", y1.toFixed(1));
-    l.setAttribute("x2", x2.toFixed(1)); l.setAttribute("y2", y2.toFixed(1));
-    g.append(l);
+// Carousel pockets around the dial: lit red while full, gray once fed.
+// Each feed empties two pockets, one on each side (one per tank), so pocket i
+// and the pocket opposite it (i + half) go gray together.
+let fdPocketCount = 0;
+function drawFeederPockets(n) {
+  const g = $("#fd-pockets");
+  if (!g || n === fdPocketCount) return;
+  fdPocketCount = n;
+  g.textContent = "";
+  const r = 40, gap = n > 1 ? 4 : 0;          // gap between pockets, degrees
+  const pt = a => { const t = a * Math.PI / 180; return (50 + r * Math.sin(t)).toFixed(2) + " " + (50 - r * Math.cos(t)).toFixed(2); };
+  for (let i = 0; i < n; i++) {
+    const mid = i * 360 / n, half = 180 / n - gap / 2;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("class", "fd-pocket");
+    path.setAttribute("d", "M" + pt(mid - half) + " A" + r + " " + r + " 0 0 1 " + pt(mid + half));
+    g.append(path);
   }
-})();
+}
+function paintFeederPockets(done, total) {
+  const pockets = $("#fd-pockets").children, n = pockets.length;
+  const sides = total > 0 ? Math.max(1, Math.round(n / total)) : 2;   // pockets emptied per feed
+  const step = n / sides;
+  for (let i = 0; i < n; i++) pockets[i].classList.remove("empty");
+  for (let f = 0; f < done; f++)
+    for (let s = 0; s < sides; s++) {
+      const p = pockets[Math.round(f + s * step) % n];
+      if (p) p.classList.add("empty");
+    }
+}
+drawFeederPockets(14);
 
 const FD_STATES = { homing: "Homing", waiting: "Waiting", moving: "Feeding", done: "Done", error: "Error" };
 async function loadFeeder() {
@@ -740,19 +752,18 @@ async function loadFeeder() {
     $("#fd-name").textContent = f.name || "Fish feeder";
     const card = box.querySelector(".pr-card");
     card.classList.toggle("offline", !f.online);
-    const ptr = $("#fd-ptr");
     if (!f.online) {
       $("#fd-pct").textContent = "--";
       $("#fd-state").textContent = "Offline";
       $("#fd-sub").textContent = "Can't reach the feeder";
       $("#fd-fill").style.width = "0";
       $("#fd-meta").textContent = "";
-      ptr.setAttribute("transform", "rotate(0 50 50)");
       return;
     }
     const total = f.moves_total || 0, done = f.moves_done || 0;
+    drawFeederPockets(f.pockets || (total ? total * 2 : 14));
+    paintFeederPockets(done, total);
     const angle = (((f.angle_deg || 0) % 360) + 360) % 360;
-    ptr.setAttribute("transform", "rotate(" + angle.toFixed(1) + " 50 50)");
     $("#fd-pct").textContent = total ? done + "/" + total : "--";
     $("#fd-state").textContent = FD_STATES[f.state] || f.state || "—";
     let sub = "";
@@ -768,6 +779,7 @@ async function loadFeeder() {
     $("#fd-meta").textContent = meta.join(" · ");
   } catch (e) {
     box.hidden = false;
+    box.querySelector(".pr-card").classList.add("offline");
     $("#fd-state").textContent = "Offline";
   }
 }
