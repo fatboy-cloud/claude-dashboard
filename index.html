@@ -176,11 +176,6 @@
   .fd-pocket { fill: none; stroke-width: 8; stroke: var(--accent); filter: url(#f-glow); transition: stroke .4s ease, opacity .4s ease; }
   .fd-pocket.empty { stroke: #3a3a40; filter: none; }
   .offline .fd-pocket { stroke: #3a3a40; filter: none; opacity: .5; }
-  .fd-ptr { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
-  .fd-ptr-g { filter: url(#f-glow); transition: transform .6s ease; transform-box: view-box; }
-  .fd-hub { fill: var(--accent); }
-  .offline .fd-ptr { stroke: var(--dim); }
-  .offline .fd-hub { fill: var(--dim); }
 
   /* To-do */
   #todo-form { display: flex; gap: 10px; margin-bottom: 14px; }
@@ -374,8 +369,6 @@
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle class="fd-ring" cx="50" cy="50" r="42"></circle>
             <g id="fd-pockets"></g>
-            <g class="fd-ptr-g" id="fd-ptr"><circle cx="50" cy="50" r="6" fill="none"></circle><line class="fd-ptr" x1="50" y1="50" x2="50" y2="14"></line></g>
-            <circle class="fd-hub" cx="50" cy="50" r="4.5"></circle>
           </svg>
         </div>
         <div class="pr-pct" id="fd-pct">--</div>
@@ -759,21 +752,18 @@ async function loadFeeder() {
     $("#fd-name").textContent = f.name || "Fish feeder";
     const card = box.querySelector(".pr-card");
     card.classList.toggle("offline", !f.online);
-    const ptr = $("#fd-ptr");
     if (!f.online) {
       $("#fd-pct").textContent = "--";
       $("#fd-state").textContent = "Offline";
       $("#fd-sub").textContent = "Can't reach the feeder";
       $("#fd-fill").style.width = "0";
       $("#fd-meta").textContent = "";
-      ptr.setAttribute("transform", "rotate(0 50 50)");
       return;
     }
     const total = f.moves_total || 0, done = f.moves_done || 0;
     drawFeederPockets(f.pockets || (total ? total * 2 : 14));
     paintFeederPockets(done, total);
     const angle = (((f.angle_deg || 0) % 360) + 360) % 360;
-    ptr.setAttribute("transform", "rotate(" + angle.toFixed(1) + " 50 50)");
     $("#fd-pct").textContent = total ? done + "/" + total : "--";
     $("#fd-state").textContent = FD_STATES[f.state] || f.state || "—";
     let sub = "";
