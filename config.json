@@ -32,5 +32,9 @@
     "name": "Printer",
     "url": "http://fluidd.local:7125",
     "api_key": ""
+  },
+  "feeder": {
+    "name": "Fish feeder",
+    "url": "http://fish-feeder.local"
   }
 }

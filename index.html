@@ -168,6 +168,18 @@
   .pr-meta { color: var(--dim); font-size: 16px; }
   .offline .pr-pct { color: var(--dim); }
 
+  /* Fish feeder */
+  #feeder[hidden] { display: none; }
+  .fd-dial { position: relative; width: 104px; height: 104px; flex: none; }
+  .fd-dial svg { width: 100%; height: 100%; display: block; }
+  .fd-ring { fill: none; stroke: var(--line); stroke-width: 5; }
+  .fd-tick { stroke: #3a3a40; stroke-width: 2; }
+  .fd-ptr { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+  .fd-ptr-g { filter: url(#f-glow); transition: transform .6s ease; transform-box: view-box; }
+  .fd-hub { fill: var(--accent); }
+  .offline .fd-ptr { stroke: var(--dim); }
+  .offline .fd-hub { fill: var(--dim); }
+
   /* To-do */
   #todo-form { display: flex; gap: 10px; margin-bottom: 14px; }
   #todo-input {
@@ -349,6 +361,29 @@
       </div>
       <div class="bar"><div class="fill" id="pr-fill"></div></div>
       <div class="pr-meta" id="pr-meta"></div>
+    </div>
+  </section>
+
+  <section id="feeder" hidden>
+    <div class="pr-head"><h2 id="fd-name">Fish feeder</h2></div>
+    <div class="pr-card">
+      <div class="pr-top">
+        <div class="fd-dial">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="fd-ring" cx="50" cy="50" r="42"></circle>
+            <g id="fd-ticks"></g>
+            <g class="fd-ptr-g" id="fd-ptr"><line class="fd-ptr" x1="50" y1="50" x2="50" y2="14"></line></g>
+            <circle class="fd-hub" cx="50" cy="50" r="4.5"></circle>
+          </svg>
+        </div>
+        <div class="pr-pct" id="fd-pct">--</div>
+        <div class="pr-info">
+          <div class="pr-state" id="fd-state"></div>
+          <div class="pr-file" id="fd-sub"></div>
+        </div>
+      </div>
+      <div class="bar"><div class="fill" id="fd-fill"></div></div>
+      <div class="pr-meta" id="fd-meta"></div>
     </div>
   </section>
 
@@ -679,6 +714,64 @@ async function loadPrinter() {
   }
 }
 
+/* ---------- fish feeder ---------- */
+(function drawFeederTicks() {   // 12 reference ticks around the carousel dial
+  const g = $("#fd-ticks");
+  if (!g) return;
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    const x1 = 50 + 38 * Math.sin(a), y1 = 50 - 38 * Math.cos(a);
+    const x2 = 50 + 44 * Math.sin(a), y2 = 50 - 44 * Math.cos(a);
+    const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    l.setAttribute("class", "fd-tick");
+    l.setAttribute("x1", x1.toFixed(1)); l.setAttribute("y1", y1.toFixed(1));
+    l.setAttribute("x2", x2.toFixed(1)); l.setAttribute("y2", y2.toFixed(1));
+    g.append(l);
+  }
+})();
+
+const FD_STATES = { homing: "Homing", waiting: "Waiting", moving: "Feeding", done: "Done", error: "Error" };
+async function loadFeeder() {
+  const box = $("#feeder");
+  try {
+    const f = await api("/api/feeder");
+    if (!f.configured) { box.hidden = true; return; }
+    box.hidden = false;
+    $("#fd-name").textContent = f.name || "Fish feeder";
+    const card = box.querySelector(".pr-card");
+    card.classList.toggle("offline", !f.online);
+    const ptr = $("#fd-ptr");
+    if (!f.online) {
+      $("#fd-pct").textContent = "--";
+      $("#fd-state").textContent = "Offline";
+      $("#fd-sub").textContent = "Can't reach the feeder";
+      $("#fd-fill").style.width = "0";
+      $("#fd-meta").textContent = "";
+      ptr.setAttribute("transform", "rotate(0 50 50)");
+      return;
+    }
+    const total = f.moves_total || 0, done = f.moves_done || 0;
+    const angle = (((f.angle_deg || 0) % 360) + 360) % 360;
+    ptr.setAttribute("transform", "rotate(" + angle.toFixed(1) + " 50 50)");
+    $("#fd-pct").textContent = total ? done + "/" + total : "--";
+    $("#fd-state").textContent = FD_STATES[f.state] || f.state || "—";
+    let sub = "";
+    if (f.state === "error") sub = (f.error || "error").replace(/_/g, " ");
+    else if (f.state === "homing") sub = "Finding home position";
+    else if (f.state === "waiting") sub = f.next_move_in_s >= 0 ? "Next feed in " + f.next_move_in_s + "s" : "Waiting for next feed";
+    else if (f.state === "moving") sub = "Dispensing…";
+    else if (f.state === "done") sub = total ? "All " + total + " feeds done" : "Done";
+    $("#fd-sub").textContent = sub;
+    $("#fd-fill").style.width = (total ? done / total * 100 : 0) + "%";
+    const meta = ["Position " + Math.round(angle) + "°", f.homed ? "Homed" : "Not homed"];
+    if (f.rssi) meta.push("Wi-Fi " + f.rssi + " dBm");
+    $("#fd-meta").textContent = meta.join(" · ");
+  } catch (e) {
+    box.hidden = false;
+    $("#fd-state").textContent = "Offline";
+  }
+}
+
 /* ---------- shared drawing helpers ---------- */
 const SVGNS = "http://www.w3.org/2000/svg";
 const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -899,8 +992,9 @@ async function loadSys() {
 }
 
 /* ---------- refresh schedule ---------- */
-loadStocks(); loadWeather(); loadTodos(); loadPrinter();
+loadStocks(); loadWeather(); loadTodos(); loadPrinter(); loadFeeder();
 setInterval(loadPrinter, 5 * 1000);
+setInterval(loadFeeder, 3 * 1000);
 setInterval(loadStocks, 60 * 1000);
 loadSys(); setInterval(loadSys, 3000);
 show(location.hash.slice(1));

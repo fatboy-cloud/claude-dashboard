@@ -391,6 +391,27 @@ def build_printer_detail():
     return out
 
 
+# ---------- fish feeder (ESP32) ----------
+def build_feeder():
+    """Status for the ESP32 fish feeder. The Pi fetches it, so the browser only
+    ever talks to the Pi (same approach as the printer card)."""
+    cfg = CONFIG.get("feeder") or {}
+    url = (cfg.get("url") or "").rstrip("/")
+    if not url:
+        return {"configured": False}
+    out = {"configured": True, "online": False, "name": cfg.get("name", "Fish feeder")}
+    try:
+        req = urllib.request.Request(url + "/status", headers=UA)
+        with urllib.request.urlopen(req, timeout=3) as r:
+            data = json.load(r)
+    except Exception:
+        return out  # feeder off or unreachable: card shows "offline"
+    if isinstance(data, dict):
+        out.update(data)
+        out["online"] = True
+    return out
+
+
 # ---------- host Raspberry Pi status ----------
 cpu_lock = threading.Lock()
 cpu_state = {"idle": None, "total": None, "t": 0.0, "pct": None}
@@ -635,6 +656,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(build_printer())
         elif path == "/api/printer/detail":
             self.send_json(build_printer_detail())
+        elif path == "/api/feeder":
+            self.send_json(cached("feeder", 2, build_feeder))
         elif path == "/api/printer/cam/stream":
             self.send_cam_stream()
         elif path == "/api/printer/cam/snapshot":
