@@ -114,9 +114,7 @@
   .day .dc { font-size: 13px; color: #c9c7c4; margin: 2px 0 4px; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .day .dt { font-family: var(--display); font-weight: 400; font-size: 23px; letter-spacing: .02em; }
   .day .dt span { color: var(--dim); margin-left: 4px; }
-  .rng { position: relative; height: 4px; border-radius: 2px; background: var(--line); margin: 6px 6px 6px; }
-  .rng i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
-  .day .dp { color: var(--dim); font-size: 13px; }
+  .day .dp { color: var(--dim); font-size: 13px; margin-top: 4px; }
   .day .dp.wet { color: var(--accent); }
 
   /* Weather icons: shared gradients live in the hidden <svg id="wx-defs"> */
@@ -251,6 +249,27 @@
   .tile .tv { font-family: var(--display); font-weight: 400; font-size: 28px; letter-spacing: .02em; margin-top: 2px; }
   .tile.wide .tv { font-size: 46px; color: var(--accent); text-shadow: 0 0 22px var(--glow); }
   .tile .ts { color: var(--dim); font-size: 13px; margin-top: 2px; }
+
+  /* Printer controls */
+  .ctl { background: var(--panel); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hair); border-radius: 16px; padding: 12px 14px; }
+  .ctl[hidden] { display: none; }
+  .ctl-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ctl-row + .ctl-row { margin-top: 8px; }
+  .cbtn, .csel { font-size: 15px; font-weight: 700; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
+                 border-radius: 10px; padding: 9px 14px; min-height: 42px; }
+  .cbtn { flex: 1 1 0; white-space: nowrap; }
+  .cbtn:hover:not(:disabled) { border-color: rgba(255, 59, 59, .7); }
+  .cbtn:disabled, .csel:disabled { opacity: .35; cursor: default; }
+  .cbtn.busy { color: var(--accent); border-color: rgba(255, 59, 59, .7); }
+  .cbtn.danger { color: var(--down); border-color: rgba(255, 122, 107, .45); }
+  .cbtn.armed { color: #000; background: var(--down); border-color: var(--down); }
+  .csel { flex: 1 1 0; min-width: 0; appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 34px;
+          background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%), linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+          background-position: calc(100% - 18px) 50%, calc(100% - 12px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+  .csel option { background: var(--panel-2); color: var(--ink); }
+  .ctl-msg { color: var(--dim); font-size: 13px; margin-top: 8px; min-height: 1.2em; }
+  .ctl-msg.err { color: var(--down); }
+  .ctl-msg:empty { display: none; }
 
   /* Markets page */
   .mk { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 24px 20px; }
@@ -416,6 +435,18 @@
       <div class="job">
         <img class="pr-thumb" id="pp-thumb" alt="" hidden>
         <div><div class="pp-pct" id="pp-pct">--</div><div class="pp-sub" id="pp-sub"></div></div>
+      </div>
+      <div class="ctl" id="pp-ctl" hidden>
+        <div class="ctl-row">
+          <button type="button" class="cbtn" data-act="home">Home</button>
+          <button type="button" class="cbtn" data-act="qgl" id="ctl-qgl">QGL</button>
+          <select class="csel" id="ctl-preheat" aria-label="Preheat"><option value="">Preheat…</option></select>
+        </div>
+        <div class="ctl-row">
+          <button type="button" class="cbtn danger" data-act="cancel" data-confirm="Tap again to cancel">Cancel print</button>
+          <button type="button" class="cbtn danger" data-act="power_off" data-confirm="Tap again to power off" id="ctl-power">Power off</button>
+        </div>
+        <div class="ctl-msg" id="ctl-msg"></div>
       </div>
       <div class="tiles" id="pp-tiles"></div>
     </div>
@@ -593,15 +624,12 @@ async function loadWeather() {
       drawDayArc(); tick();
     }
     const deg = Math.round;
-    const lo = Math.min(...d.temperature_2m_min), hi = Math.max(...d.temperature_2m_max), span = hi - lo || 1;
     const days = d.time.map((t, i) => {
       const name = i === 0 ? "Today" : new Date(t + "T12:00").toLocaleDateString(undefined, { weekday: "short" });
-      const left = (d.temperature_2m_min[i] - lo) / span * 100, right = (hi - d.temperature_2m_max[i]) / span * 100;
       const rain = d.precipitation_probability_max[i] ?? 0;
       return `<div class="day${i === 0 ? " today" : ""}"><div class="dn">${name}</div>
         <div class="di">${weatherIcon(d.weather_code[i], false, i === 0)}</div><div class="dc">${describe(d.weather_code[i])}</div>
         <div class="dt">${deg(d.temperature_2m_max[i])}°<span>${deg(d.temperature_2m_min[i])}°</span></div>
-        <div class="rng"><i style="left:${left.toFixed(1)}%;right:${right.toFixed(1)}%"></i></div>
         <div class="dp${rain >= 40 ? " wet" : ""}">${rain}% rain</div></div>`;
     }).join("");
     body.className = "";
@@ -742,6 +770,11 @@ function paintFeederPockets(done, total) {
 }
 drawFeederPockets(14);
 
+// seconds -> "5h 12m", "12m", or "<1m"
+function feedIn(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h ? h + "h " + m + "m" : m ? m + "m" : "<1m";
+}
 const FD_STATES = { homing: "Homing", waiting: "Waiting", moving: "Feeding", done: "Done", error: "Error" };
 async function loadFeeder() {
   const box = $("#feeder");
@@ -769,7 +802,7 @@ async function loadFeeder() {
     let sub = "";
     if (f.state === "error") sub = (f.error || "error").replace(/_/g, " ");
     else if (f.state === "homing") sub = "Finding home position";
-    else if (f.state === "waiting") sub = f.next_move_in_s >= 0 ? "Next feed in " + f.next_move_in_s + "s" : "Waiting for next feed";
+    else if (f.state === "waiting") sub = f.next_move_in_s >= 0 ? "Next feed in " + feedIn(f.next_move_in_s) : "Waiting for next feed";
     else if (f.state === "moving") sub = "Dispensing…";
     else if (f.state === "done") sub = total ? "All " + total + " feeds done" : "Done";
     $("#fd-sub").textContent = sub;
@@ -837,7 +870,7 @@ function startCam(w) {
 
 function renderDetail(p) {
   const pill = $("#pp-state"), fb = $("#pp-fluidd");
-  if (!p.configured) { $("#pp-name").textContent = "Printer"; pill.textContent = "Not configured"; pill.className = "pill"; stopCam(); return; }
+  if (!p.configured) { $("#pp-name").textContent = "Printer"; pill.textContent = "Not configured"; pill.className = "pill"; renderControls(null); stopCam(); return; }
   $("#pp-name").textContent = p.name || "Printer";
   if (p.fluidd_url) { fb.dataset.url = p.fluidd_url; fb.hidden = false; }
   const tiles = $("#pp-tiles");
@@ -845,7 +878,7 @@ function renderDetail(p) {
     pill.textContent = "Offline"; pill.className = "pill offline";
     $("#pp-pct").textContent = "--"; $("#pp-sub").textContent = "Can't reach the printer";
     $("#pp-file").textContent = ""; $("#pp-fill").style.width = "0"; $("#pp-thumb").hidden = true;
-    tiles.replaceChildren(); stopCam(); return;
+    tiles.replaceChildren(); renderControls(null); stopCam(); return;
   }
   const active = p.state === "printing" || p.state === "paused";
   pill.textContent = p.state.charAt(0).toUpperCase() + p.state.slice(1);
@@ -876,8 +909,74 @@ function renderDetail(p) {
   t.push(tile("Filament", p.filament_used_m.toFixed(1) + " m", [m.filament_total ? "of " + (m.filament_total / 1000).toFixed(1) + " m" : "", m.filament_type || ""].filter(Boolean).join(" · ")));
   t.push(tile("Position (X, Y)", Math.round(p.position[0]) + ", " + Math.round(p.position[1]), p.homed ? "Homed: " + p.homed.toUpperCase() : "Not homed"));
   tiles.replaceChildren(...t);
+  renderControls(p, active);
   startCam(p.webcam);
 }
+
+/* ---------- printer controls ---------- */
+const ctl = { busy: null, armed: null, armTimer: null, presets: "" };
+const CTL_BUSY = { home: "Homing…", qgl: "Leveling…", cancel: "Cancelling…", power_off: "Powering off…" };
+function ctlMsg(text, err) { const m = $("#ctl-msg"); m.textContent = text || ""; m.classList.toggle("err", !!err); }
+function renderControls(p, active) {
+  const box = $("#pp-ctl");
+  if (!p || !p.online || !p.controls) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = p.controls;
+  $("#ctl-qgl").hidden = !c.qgl;
+  $("#ctl-power").title = c.power === "device" ? "Switch off the printer's power device" : "Shut down the printer's host computer";
+  const key = JSON.stringify(c.presets);
+  if (key !== ctl.presets) {
+    ctl.presets = key;
+    const sel = $("#ctl-preheat");
+    sel.replaceChildren(new Option("Preheat…", ""), ...c.presets.map((n) => new Option(n, n)), new Option("Cooldown", "__cooldown__"));
+  }
+  // moving or heating mid-print is unsafe; cancel only makes sense mid-print
+  box.querySelectorAll(".cbtn").forEach((b) => {
+    const a = b.dataset.act;
+    b.disabled = !!ctl.busy || (a === "cancel" ? !active : active);
+  });
+  $("#ctl-preheat").disabled = !!ctl.busy || active;
+}
+function disarm() {
+  clearTimeout(ctl.armTimer);
+  if (ctl.armed) { ctl.armed.classList.remove("armed"); ctl.armed.textContent = ctl.armed.dataset.label; ctl.armed = null; }
+}
+async function runControl(path, body, label, btn) {
+  ctl.busy = label; ctlMsg(label);
+  if (btn) { btn.classList.add("busy"); }
+  document.querySelectorAll("#pp-ctl .cbtn, #ctl-preheat").forEach((b) => b.disabled = true);
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.status);
+    ctlMsg(label.replace("…", "") + " done");
+  } catch (e) {
+    ctlMsg("Failed: " + e.message, true);
+  } finally {
+    ctl.busy = null;
+    if (btn) btn.classList.remove("busy");
+    loadDetail();
+  }
+}
+$("#pp-ctl").addEventListener("click", (e) => {
+  const b = e.target.closest(".cbtn");
+  if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (b.dataset.confirm && ctl.armed !== b) {   // dangerous: first tap arms, second tap within 4 s runs it
+    disarm();
+    b.dataset.label = b.textContent; b.textContent = b.dataset.confirm; b.classList.add("armed"); ctl.armed = b;
+    ctl.armTimer = setTimeout(disarm, 4000);
+    return;
+  }
+  disarm();
+  runControl("/api/printer/action", { action: act }, CTL_BUSY[act], b);
+});
+$("#ctl-preheat").addEventListener("change", (e) => {
+  const v = e.target.value;
+  e.target.value = "";
+  if (!v) return;
+  runControl("/api/printer/preheat", { preset: v }, v === "__cooldown__" ? "Cooling down…" : "Preheating " + v + "…");
+});
 async function loadDetail() {
   try { renderDetail(await api("/api/printer/detail")); }
   catch (e) { renderDetail({ configured: true, online: false }); }
