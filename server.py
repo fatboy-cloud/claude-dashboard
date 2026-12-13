@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -255,6 +256,121 @@ def build_printer():
     return out
 
 
+def moon_post(path, body=None, timeout=10):
+    cfg = CONFIG.get("printer") or {}
+    headers = dict(UA)
+    headers["Content-Type"] = "application/json"
+    if cfg.get("api_key"):
+        headers["X-Api-Key"] = cfg["api_key"]
+    data = json.dumps(body or {}).encode()
+    req = urllib.request.Request(cfg["url"].rstrip("/") + path, data=data, headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+# ---------- printer controls ----------
+# Used when Fluidd has no presets saved (or can't be reached). Override with "presets" under "printer" in config.json.
+DEFAULT_PRESETS = [
+    {"name": "PLA", "extruder": 210, "heater_bed": 60},
+    {"name": "PETG", "extruder": 240, "heater_bed": 80},
+    {"name": "ABS", "extruder": 250, "heater_bed": 100},
+    {"name": "ASA", "extruder": 260, "heater_bed": 105},
+    {"name": "TPU", "extruder": 225, "heater_bed": 50},
+]
+HEATER_RE = re.compile(r"^(extruder\d*|heater_bed|heater_generic [\w-]+|temperature_fan [\w-]+)$")
+
+
+def heater_cmd(name, target):
+    target = max(0.0, min(float(target), 400.0))
+    if name.startswith("temperature_fan "):
+        return "SET_TEMPERATURE_FAN_TARGET TEMPERATURE_FAN=%s TARGET=%g" % (name.split(" ", 1)[1], target)
+    return "SET_HEATER_TEMPERATURE HEATER=%s TARGET=%g" % (name.split(" ", 1)[-1], target)
+
+
+def fluidd_presets():
+    """Temperature presets saved in Fluidd (Moonraker database), as {name, heaters{}, gcode}."""
+    try:
+        raw = moon_get("/server/database/item?namespace=fluidd&key=uiSettings.dashboard.tempPresets")["result"]["value"]
+    except Exception:
+        return None
+    out = []
+    for p in raw if isinstance(raw, list) else []:
+        heaters = {}
+        for name, v in ((p or {}).get("values") or {}).items():
+            if isinstance(v, dict) and v.get("active", True) and v.get("value") is not None and HEATER_RE.match(name):
+                heaters[name] = v["value"]
+        if p.get("name") and (heaters or p.get("gcode")):
+            out.append({"name": str(p["name"])[:40], "heaters": heaters, "gcode": p.get("gcode") or ""})
+    return out
+
+
+def temp_presets():
+    hit = cache.get("presets")
+    if hit and time.time() - hit[0] < 60:
+        return hit[1]
+    cfg = CONFIG.get("printer") or {}
+    presets = None if cfg.get("presets") else fluidd_presets()
+    source = "fluidd"
+    if not presets:
+        source = "config" if cfg.get("presets") else "default"
+        presets = [{"name": p["name"], "gcode": p.get("gcode", ""),
+                    "heaters": {k: v for k, v in p.items() if HEATER_RE.match(k)}}
+                   for p in (cfg.get("presets") or DEFAULT_PRESETS)]
+    cache["presets"] = (time.time(), (presets, source))
+    return presets, source
+
+
+def power_target():
+    """What Power off does: a Moonraker power device if one exists (or is named in config), else shut down the host."""
+    cfg = CONFIG.get("printer") or {}
+    if cfg.get("power_device"):
+        return {"device": cfg["power_device"]}
+    hit = cache.get("power")
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    try:
+        devs = moon_get("/machine/device_power/devices")["result"]["devices"]
+        info = {"device": devs[0]["device"]} if devs else {"device": None}
+    except Exception:
+        info = {"device": None}
+    cache["power"] = (time.time(), info)
+    return info
+
+
+def printer_action(action):
+    gcode = {"home": "G28", "qgl": "QUAD_GANTRY_LEVEL"}
+    if action in gcode:
+        # Moonraker answers once the move is finished, so allow a few minutes
+        moon_post("/printer/gcode/script", {"script": gcode[action]}, timeout=600)
+    elif action == "cancel":
+        moon_post("/printer/print/cancel")
+    elif action == "power_off":
+        dev = power_target().get("device")
+        if dev:
+            moon_post("/machine/device_power/device?device=%s&action=off" % urllib.parse.quote(dev))
+        else:
+            moon_post("/machine/shutdown")
+    else:
+        raise ValueError("unknown action")
+
+
+def printer_preheat(name):
+    presets, _ = temp_presets()
+    if name == "__cooldown__":
+        heaters = {"extruder": 0, "heater_bed": 0}
+        gcode = ""
+    else:
+        p = next((p for p in presets if p["name"] == name), None)
+        if not p:
+            raise ValueError("unknown preset")
+        heaters, gcode = p["heaters"], p.get("gcode") or ""
+    lines = [heater_cmd(k, v) for k, v in heaters.items()]
+    if gcode:
+        lines.append(gcode)
+    if lines:
+        moon_post("/printer/gcode/script", {"script": "\n".join(lines)}, timeout=30)
+
+
 def fluidd_base(cfg):
     u = urllib.parse.urlsplit((cfg.get("url") or "").rstrip("/"))
     return cfg.get("fluidd_url") or "%s://%s" % (u.scheme, u.hostname)
@@ -271,6 +387,7 @@ def temp_sensor_names():
         return []
     out = [n for n in names if n.startswith(("temperature_sensor ", "temperature_fan ", "heater_generic "))]
     cache["printer_objects"] = (time.time(), out)
+    cache["has_qgl"] = "quad_gantry_level" in names
     return out
 
 
@@ -385,6 +502,11 @@ def build_printer_detail():
         "meta": {k: meta.get(k) for k in ("layer_height", "slicer", "filament_type", "filament_name",
                                           "estimated_time", "object_height", "filament_total")},
         "webcam": public_webcam(),
+        "controls": {
+            "qgl": cache.get("has_qgl", True),
+            "presets": [p["name"] for p in temp_presets()[0]],
+            "power": "device" if power_target().get("device") else "host",
+        },
     })
     if fn and state in ("printing", "paused", "complete") and thumb_path(fn):
         out["thumb"] = "/api/printer/thumb?f=" + urllib.parse.quote(fn)
@@ -671,6 +793,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "not found"}, 404)
 
     def do_POST(self):
+        if self.path in ("/api/printer/action", "/api/printer/preheat"):
+            return self.printer_post()
         if self.path != "/api/todos":
             return self.send_json({"error": "not found"}, 404)
         text = str(self.read_body().get("text", "")).strip()[:200]
@@ -681,6 +805,31 @@ class Handler(BaseHTTPRequestHandler):
             items.append({"id": uuid.uuid4().hex[:8], "text": text, "done": False})
             save_todos(items)
             self.send_json(items, 201)
+
+    def printer_post(self):
+        # JSON only: browsers won't send that cross-site without a preflight this server never approves
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self.send_json({"error": "json required"}, 415)
+        if not ((CONFIG.get("printer") or {}).get("url") or "").strip():
+            return self.send_json({"error": "printer not configured"}, 400)
+        try:
+            body = self.read_body()
+            if self.path == "/api/printer/action":
+                printer_action(str(body.get("action", "")))
+            else:
+                printer_preheat(str(body.get("preset", "")))
+        except ValueError as exc:
+            return self.send_json({"error": str(exc)}, 400)
+        except urllib.error.HTTPError as exc:
+            msg = ""
+            try:
+                msg = json.load(exc)["error"]["message"]
+            except Exception:
+                pass
+            return self.send_json({"error": msg or "printer refused (%s)" % exc.code}, 502)
+        except Exception:
+            return self.send_json({"error": "printer unreachable"}, 502)
+        self.send_json({"ok": True})
 
     def do_PATCH(self):
         if not self.path.startswith("/api/todos/"):
